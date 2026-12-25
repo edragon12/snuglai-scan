@@ -57,6 +57,19 @@ cd snuglai-scan
 go build -o snuglai-scan ./cmd/snuglai-scan     # requires Go 1.22+
 ```
 
+## Sample Report
+
+These screenshots are from a fictional demo workstation (zero real personal data or keys).
+
+![Snuglai AI Risk Audit executive summary for Acme Studio Workstation Demo, score 71/100 grade C](docs/screenshots/sample-report-hero.png)
+
+<details>
+<summary>Detailed findings & remediation steps</summary>
+
+![Detailed findings for an exposed Ollama listener and a redacted fake OpenAI key, with step-by-step remediation](docs/screenshots/sample-report-findings.png)
+
+</details>
+
 ## Quickstart
 
 Run it as your normal user (not root):
@@ -176,7 +189,7 @@ AIR-010 [HIGH] OLLAMA_HOST binds Ollama to all/non-loopback interfaces
 Secret values are never printed or stored: only type, location and a hash fingerprint.
 ```
 
-The HTML report opens with an executive summary for business owners (score, grade, top risks in plain English, what to do first), then lists every finding with its location, redacted evidence, impact, and step-by-step fix. It is a single file and can be printed to PDF from any browser.
+The HTML report opens with an executive summary for business owners (score, grade, top risks in plain English, what to do first), then lists every finding with its location, redacted evidence, impact, and step-by-step fix. It is a single file and can be printed to PDF from any browser. See the [Sample Report](#sample-report) screenshots above.
 
 Learn more about the [Snuglai AI Risk Audit](https://snuglai.com/ai-risk-audit.html).
 
