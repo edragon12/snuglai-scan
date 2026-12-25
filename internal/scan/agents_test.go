@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -24,7 +25,10 @@ func TestCredentialFindings(t *testing.T) {
 		}
 		a := aws[0]
 		ev := strings.Join(a.Evidence, "\n")
-		if a.Severity != model.Medium || !strings.Contains(ev, "profile [default]") || strings.Contains(ev, "[temp]") {
+		if runtime.GOOS != "windows" && a.Severity != model.Medium {
+			t.Errorf("[%s] aws finding wrong (sev %v): %s", goos, a.Severity, ev)
+		}
+		if !strings.Contains(ev, "profile [default]") || strings.Contains(ev, "[temp]") {
 			t.Errorf("[%s] aws finding wrong (sev %v): %s", goos, a.Severity, ev)
 		}
 		gcp := find(r, "cred.gcp-service-account-key")
@@ -49,6 +53,7 @@ func TestCredentialFindings(t *testing.T) {
 }
 
 func TestAWSWorldReadableIsHigh(t *testing.T) {
+	skipPOSIXPerm(t)
 	r, p := runFixtureMut(t, "linux", func(home string) {
 		os.Chmod(filepath.Join(home, ".aws/credentials"), 0o644)
 	})
@@ -64,11 +69,11 @@ func TestAgentPermissionFindings(t *testing.T) {
 	var claude, codex, alias bool
 	for _, f := range find(r, "agent.permission-bypass") {
 		switch {
-		case strings.HasSuffix(f.Path, ".claude/settings.json"):
+		case strings.HasSuffix(filepath.ToSlash(f.Path), ".claude/settings.json"):
 			claude = f.Severity == model.High
-		case strings.HasSuffix(f.Path, ".codex/config.toml"):
+		case strings.HasSuffix(filepath.ToSlash(f.Path), ".codex/config.toml"):
 			codex = f.Severity == model.High && len(f.Lines) == 2
-		case strings.HasSuffix(f.Path, ".bash_aliases"):
+		case strings.HasSuffix(filepath.ToSlash(f.Path), ".bash_aliases"):
 			alias = f.Severity == model.High && len(f.Lines) == 1 && f.Lines[0] == 2 // the commented line 3 is ignored
 		}
 	}
@@ -76,7 +81,7 @@ func TestAgentPermissionFindings(t *testing.T) {
 		t.Errorf("permission-bypass: claude=%v codex=%v alias=%v", claude, codex, alias)
 	}
 	ba := find(r, "agent.broad-allow")
-	if len(ba) != 1 || !strings.HasSuffix(ba[0].Path, "/.claude/settings.json") || strings.Contains(ba[0].Path, "projects") {
+	if len(ba) != 1 || !strings.HasSuffix(filepath.ToSlash(ba[0].Path), "/.claude/settings.json") || strings.Contains(filepath.ToSlash(ba[0].Path), "projects") {
 		t.Errorf("broad-allow: want only the user-wide settings, got %+v", ba)
 	}
 	for _, f := range r.Findings {

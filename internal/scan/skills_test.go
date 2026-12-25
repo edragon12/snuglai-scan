@@ -25,8 +25,9 @@ func assetsOf(r *model.Report, typ string) []model.AgentAsset {
 
 func assetAt(t *testing.T, r *model.Report, typ, path string) model.AgentAsset {
 	t.Helper()
+	want := filepath.ToSlash(path)
 	for _, a := range r.Inventory.AgentAssets {
-		if a.Type == typ && a.Path == path {
+		if a.Type == typ && filepath.ToSlash(a.Path) == want {
 			return a
 		}
 	}
@@ -39,8 +40,9 @@ func assetAt(t *testing.T, r *model.Report, typ, path string) model.AgentAsset {
 }
 
 func findAt(r *model.Report, rule, pathSuffix string) *model.Finding {
+	suf := filepath.ToSlash(pathSuffix)
 	for i := range r.Findings {
-		if r.Findings[i].Rule == rule && strings.HasSuffix(r.Findings[i].Path, pathSuffix) {
+		if r.Findings[i].Rule == rule && strings.HasSuffix(filepath.ToSlash(r.Findings[i].Path), suf) {
 			return &r.Findings[i]
 		}
 	}

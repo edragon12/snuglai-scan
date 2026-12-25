@@ -834,11 +834,12 @@ func (s *Scanner) analyzeFilesystem(sv srv, where, pkg string, tag func(string))
 	home := s.cfg.Home
 	for _, r := range roots {
 		n := strings.TrimRight(strings.ReplaceAll(r, `\`, "/"), "/")
+		homeN := strings.TrimRight(filepath.ToSlash(home), "/")
 		sev := model.Info
 		switch {
 		case n == "" || n == "/" || regexp.MustCompile(`(?i)^[a-z]:$`).MatchString(n):
 			sev = model.High
-		case n == "~" || n == "$HOME" || n == "${HOME}" || n == "%USERPROFILE%" || (home != "" && strings.TrimRight(home, "/") == n):
+		case n == "~" || n == "$HOME" || n == "${HOME}" || n == "%USERPROFILE%" || (homeN != "" && strings.EqualFold(homeN, n)):
 			sev = model.Medium
 		case n == "/Users" || n == "/home" || n == "/etc" || n == "/var" || n == "/usr":
 			sev = model.High
