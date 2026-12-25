@@ -2,9 +2,11 @@ package scan
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -135,7 +137,7 @@ func TestSkillContentChecks(t *testing.T) {
 	sk := "~/.claude/skills/"
 	// the benign skill (harmless curl in a script, data:image logo, lockfile, hash line) raises nothing above Info
 	for _, f := range r.Findings {
-		if strings.HasPrefix(f.Path, sk+"summarize-changes") && f.Severity > model.Info {
+		if strings.HasPrefix(filepath.ToSlash(f.Path), sk+"summarize-changes") && f.Severity > model.Info {
 			t.Errorf("benign skill flagged: %s %s %s", f.Rule, f.Title, f.Path)
 		}
 	}
@@ -369,20 +371,28 @@ func TestBlobDetection(t *testing.T) {
 // The scan is read-only: nothing under the fixture (including the new skill, plugin and managed
 // settings paths) may change.
 func TestScanChangesNothing(t *testing.T) {
-	snap := func(root string) map[string]string {
-		m := map[string]string{}
+	type snapEnt struct {
+		mode, hash string
+		mod        string
+		dir        bool
+	}
+	snap := func(root string) map[string]snapEnt {
+		m := map[string]snapEnt{}
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}
-			info, _ := d.Info()
+			info, err := os.Lstat(p)
+			if err != nil {
+				return nil
+			}
 			sum := ""
-			if d.Type().IsRegular() {
+			if info.Mode().IsRegular() {
 				b, _ := os.ReadFile(p)
 				h := sha256.Sum256(b)
 				sum = string(h[:])
 			}
-			m[p] = info.Mode().String() + "|" + info.ModTime().String() + "|" + sum
+			m[p] = snapEnt{mode: info.Mode().String(), hash: sum, mod: info.ModTime().String(), dir: info.IsDir()}
 			return nil
 		})
 		return m
@@ -394,13 +404,24 @@ func TestScanChangesNothing(t *testing.T) {
 	after := snap(filepath.Dir(p.Home))
 	var diff []string
 	for k, v := range after {
-		if before[k] != v {
-			diff = append(diff, k)
+		prev, ok := before[k]
+		if !ok {
+			diff = append(diff, k+" added")
+			continue
+		}
+		if prev.mode != v.mode || prev.hash != v.hash {
+			diff = append(diff, fmt.Sprintf("%s mode/hash %s/%s -> %s/%s", k, prev.mode, prev.hash, v.mode, v.hash))
+			continue
+		}
+		// NTFS can refresh directory last-write times when children are listed or read.
+		// File mtimes, modes and contents still have to stay unchanged.
+		if prev.mod != v.mod && !(runtime.GOOS == "windows" && v.dir) {
+			diff = append(diff, fmt.Sprintf("%s mtime %s -> %s", k, prev.mod, v.mod))
 		}
 	}
 	for k := range before {
 		if _, ok := after[k]; !ok {
-			diff = append(diff, k)
+			diff = append(diff, k+" removed")
 		}
 	}
 	sort.Strings(diff)

@@ -31,14 +31,15 @@ func (s *Scanner) addAsset(a model.AgentAsset) {
 // above Info located at the item's path or inside the folder) and sorts the inventory.
 func (s *Scanner) finishAssets() {
 	as := s.rep.Inventory.AgentAssets
-	sep := string(filepath.Separator)
 	for i := range as {
 		n := 0
+		assetPath := filepath.ToSlash(as[i].Path)
 		for _, f := range s.rep.Findings {
 			if f.Severity <= model.Info || f.Path == "" {
 				continue
 			}
-			if f.Path == as[i].Path || strings.HasPrefix(f.Path, strings.TrimRight(as[i].Path, sep)+sep) {
+			fp := filepath.ToSlash(f.Path)
+			if fp == assetPath || strings.HasPrefix(fp, strings.TrimRight(assetPath, "/")+"/") {
 				n++
 			}
 		}

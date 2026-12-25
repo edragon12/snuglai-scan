@@ -3,6 +3,8 @@ package scan
 import (
 	"path/filepath"
 	"testing"
+
+	"snuglai-scan/internal/model"
 )
 
 func TestDisplayUsesSlashPaths(t *testing.T) {
@@ -26,6 +28,22 @@ func TestSysRootSlashPathsStayPortable(t *testing.T) {
 	s.cfg.OS = "darwin"
 	if got := s.managedDirClaude(); got != "/Library/Application Support/ClaudeCode" {
 		t.Errorf("darwin managed dir = %q, want /Library/Application Support/ClaudeCode", got)
+	}
+}
+
+func TestFinishAssetsCountsSlashDisplayPaths(t *testing.T) {
+	s := &Scanner{rep: &model.Report{
+		Findings: []model.Finding{
+			{Path: "~/.claude/skills/pdf-helper/SKILL.md", Severity: model.Critical},
+			{Path: "~/.claude/skills/summarize-changes/SKILL.md", Severity: model.Info},
+		},
+		Inventory: model.Inventory{AgentAssets: []model.AgentAsset{
+			{Type: model.AssetSkillFolder, Path: "~/.claude/skills"},
+		}},
+	}}
+	s.finishAssets()
+	if got := s.rep.Inventory.AgentAssets[0].Findings; got != 1 {
+		t.Fatalf("skill folder findings = %d, want 1", got)
 	}
 }
 
