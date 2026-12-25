@@ -3,12 +3,20 @@ package scan
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"snuglai-scan/internal/fixture"
 	"snuglai-scan/internal/model"
 )
+
+func skipPOSIXPerm(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX permission bits are not available on Windows")
+	}
+}
 
 func TestPermSeverityTable(t *testing.T) {
 	cases := []struct {
@@ -63,6 +71,7 @@ func secretFinding(t *testing.T, r *model.Report, path string) model.Finding {
 }
 
 func TestSecretSeverityFollowsPermissions(t *testing.T) {
+	skipPOSIXPerm(t)
 	// Case 1: owner-only file in a normal (755) folder -> Medium, with reason and rotate advice kept.
 	r := scanHome(t, func(home string) {
 		_ = os.Chmod(filepath.Join(home, "projects/app/.env"), 0o600) // was 0644 (High)
@@ -105,6 +114,7 @@ func TestSecretSeverityFollowsPermissions(t *testing.T) {
 }
 
 func TestMCPPlaintextSecretSeverityFollowsPermissions(t *testing.T) {
+	skipPOSIXPerm(t)
 	sevOf := func(r *model.Report) model.Severity {
 		for _, f := range r.Findings {
 			if f.Rule == "mcp.plaintext-secret" && strings.Contains(f.Title, `"github"`) {

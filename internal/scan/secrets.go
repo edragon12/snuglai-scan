@@ -312,11 +312,18 @@ func (s *Scanner) secretPerm(path string) (model.Severity, []string) {
 
 // realPath turns a display path ("~/x", or a path under --sysroot) back into a filesystem path.
 func (s *Scanner) realPath(disp string) string {
-	if disp == "~" || strings.HasPrefix(disp, "~/") || strings.HasPrefix(disp, "~"+string(filepath.Separator)) {
-		return s.cfg.Home + disp[1:]
+	slash := filepath.ToSlash(disp)
+	if slash == "~" {
+		return s.cfg.Home
 	}
-	if s.cfg.SysRoot != "/" && filepath.IsAbs(disp) && !strings.HasPrefix(disp, s.cfg.SysRoot) {
-		return filepath.Join(s.cfg.SysRoot, disp)
+	if strings.HasPrefix(slash, "~/") {
+		return filepath.Join(s.cfg.Home, filepath.FromSlash(slash[2:]))
+	}
+	if s.cfg.SysRoot != "/" && strings.HasPrefix(slash, "/") {
+		root := strings.TrimSuffix(filepath.ToSlash(s.cfg.SysRoot), "/")
+		if slash != root && !strings.HasPrefix(slash, root+"/") {
+			return filepath.Join(s.cfg.SysRoot, filepath.FromSlash(strings.TrimPrefix(slash, "/")))
+		}
 	}
 	return disp
 }

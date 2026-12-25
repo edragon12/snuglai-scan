@@ -3,6 +3,7 @@ package schedule
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -339,8 +340,10 @@ func TestNotifyEnvRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Mode().Perm()&0o077 != 0 {
-		t.Fatalf("notify.env mode %o, want 0600", st.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		if st.Mode().Perm()&0o077 != 0 {
+			t.Fatalf("notify.env mode %o, want 0600", st.Mode().Perm())
+		}
 	}
 	t.Setenv("SNUGLAI_SMTP_PASS", "")
 	t.Setenv("SNUGLAI_SLACK_WEBHOOK", "")

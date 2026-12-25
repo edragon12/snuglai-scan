@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"os/user"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -267,20 +268,46 @@ func (s *Scanner) note(msg string) {
 // ---- path helpers --------------------------------------------------------
 
 func (s *Scanner) home(parts ...string) string {
-	return filepath.Join(append([]string{s.cfg.Home}, parts...)...)
+	elems := make([]string, 0, len(parts)+1)
+	elems = append(elems, s.cfg.Home)
+	for _, p := range parts {
+		elems = append(elems, filepath.FromSlash(p))
+	}
+	return filepath.Join(elems...)
 }
 
-func (s *Scanner) sys(p string) string { return filepath.Join(s.cfg.SysRoot, p) }
+func (s *Scanner) sys(p string) string {
+	// SysRoot "/" is the production default. Keep documented absolute paths
+	// slash-separated even when the process itself is running on Windows
+	// (tests simulate linux/darwin with SysRoot "/").
+	if s.cfg.SysRoot == "/" {
+		return path.Join("/", strings.TrimPrefix(filepath.ToSlash(p), "/"))
+	}
+	return filepath.Join(s.cfg.SysRoot, p)
+}
 
 // display shortens a path for reports ("~/..." for the scanned home).
+// Report paths always use forward slashes so findings stay comparable across OSes.
 func (s *Scanner) display(p string) string {
-	if s.cfg.Home != "" && (p == s.cfg.Home || strings.HasPrefix(p, s.cfg.Home+string(filepath.Separator))) {
-		return "~" + strings.TrimPrefix(p, s.cfg.Home)
+	slash := filepath.ToSlash(p)
+	if home := filepath.ToSlash(s.cfg.Home); home != "" {
+		if slash == home {
+			return "~"
+		}
+		if strings.HasPrefix(slash, home+"/") {
+			return "~" + strings.TrimPrefix(slash, home)
+		}
 	}
-	if s.cfg.SysRoot != "/" && strings.HasPrefix(p, s.cfg.SysRoot) {
-		return "/" + strings.TrimPrefix(strings.TrimPrefix(p, s.cfg.SysRoot), "/")
+	if s.cfg.SysRoot != "/" {
+		root := strings.TrimSuffix(filepath.ToSlash(s.cfg.SysRoot), "/")
+		if slash == root {
+			return "/"
+		}
+		if strings.HasPrefix(slash, root+"/") {
+			return "/" + strings.TrimPrefix(slash, root+"/")
+		}
 	}
-	return p
+	return slash
 }
 
 func exists(p string) bool { _, err := os.Lstat(p); return err == nil }

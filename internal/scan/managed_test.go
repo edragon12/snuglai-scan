@@ -3,6 +3,7 @@ package scan
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -41,7 +42,7 @@ func TestManagedSettingsPathsPerOS(t *testing.T) {
 		"windows": `C:\Program Files\ClaudeCode`,
 	} {
 		s := &Scanner{cfg: Config{OS: goos, SysRoot: "/", Home: "/home/x"}}
-		if got := s.managedDirClaude(); got != want {
+		if got := s.managedDirClaude(); filepath.ToSlash(got) != filepath.ToSlash(want) && got != want {
 			t.Errorf("%s: managed dir %q, want %q", goos, got, want)
 		}
 	}
@@ -52,7 +53,7 @@ func TestManagedSettingsMissing(t *testing.T) {
 		// Claude Code present -> Low "missing" finding with fix steps
 		r := managedScan(t, goos, func(home, sys string) { installClaudeCode(home) }, nil)
 		f := findAt(r, "agent.managed-settings-missing", "managed-settings.json")
-		if f == nil || f.Severity != model.Low || f.Path != dir {
+		if f == nil || f.Severity != model.Low || filepath.ToSlash(f.Path) != dir {
 			t.Fatalf("[%s] missing finding: %+v (want path %s)", goos, f, dir)
 		}
 		rem := strings.Join(f.Remediation, "\n")
@@ -73,6 +74,7 @@ func TestManagedSettingsMissing(t *testing.T) {
 }
 
 func TestManagedSettingsLockedAndSummarized(t *testing.T) {
+	skipPOSIXPerm(t)
 	body := `{"permissions":{"defaultMode":"acceptEdits","disableBypassPermissionsMode":"disable","deny":["Read(./.env)","Read(~/.private-zz9/**)"]},"allowManagedPermissionRulesOnly":true,"env":{"API_TOKEN":"fake-value-never-print-9f8e7d"},"apiKeyHelper":"/opt/secret/helper.sh"}`
 	cannotWrite := func(string) (bool, bool) { return false, true }
 	r := managedScan(t, "linux", func(home, sys string) {
@@ -125,12 +127,14 @@ func TestManagedSettingsGapsAndWritable(t *testing.T) {
 		t.Error("writable remediation lacks chown")
 	}
 	// world-writable folder is flagged even when the OS check says the user cannot write
-	r = managedScan(t, "linux", func(home, sys string) {
-		installClaudeCode(home)
-		writeManaged(t, sys, "etc/claude-code", `{"permissions":{"disableBypassPermissionsMode":"disable"}}`, 0o644, 0o777)
-	}, func(string) (bool, bool) { return false, true })
-	if w := findAt(r, "agent.managed-settings-writable", "managed-settings.json"); w == nil || !strings.Contains(evJoin(w), "writable by any local user") {
-		t.Errorf("world-writable folder not flagged: %v", rulesOf(r))
+	if runtime.GOOS != "windows" {
+		r = managedScan(t, "linux", func(home, sys string) {
+			installClaudeCode(home)
+			writeManaged(t, sys, "etc/claude-code", `{"permissions":{"disableBypassPermissionsMode":"disable"}}`, 0o644, 0o777)
+		}, func(string) (bool, bool) { return false, true })
+		if w := findAt(r, "agent.managed-settings-writable", "managed-settings.json"); w == nil || !strings.Contains(evJoin(w), "writable by any local user") {
+			t.Errorf("world-writable folder not flagged: %v", rulesOf(r))
+		}
 	}
 	// write access unknown (Windows, or run as root): no writable claim, and the evidence says so
 	r = managedScan(t, "windows", func(home, sys string) {
@@ -178,6 +182,9 @@ func TestManagedSettingsOtherDeliveries(t *testing.T) {
 
 // The default write-access check asks the OS (access(2)); it must never create or change a file.
 func TestOSCanWriteReadOnly(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows write access is reported as unknown; ACLs are not evaluated")
+	}
 	if os.Geteuid() == 0 {
 		can, known := osCanWrite("/tmp")
 		if known || can {

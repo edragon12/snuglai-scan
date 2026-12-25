@@ -24,8 +24,9 @@ func put(t *testing.T, root, rel, content string) {
 
 func autoFindings(r *model.Report, pathSuffix string) []model.Finding {
 	var out []model.Finding
+	suf := filepath.ToSlash(pathSuffix)
 	for _, f := range r.Findings {
-		if (f.Rule == "agent.auto-approve" || f.Rule == "agent.permission-bypass") && strings.HasSuffix(f.Path, pathSuffix) {
+		if (f.Rule == "agent.auto-approve" || f.Rule == "agent.permission-bypass") && strings.HasSuffix(filepath.ToSlash(f.Path), suf) {
 			out = append(out, f)
 		}
 	}

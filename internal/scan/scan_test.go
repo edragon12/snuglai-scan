@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -91,21 +92,23 @@ func TestFixtureLinuxDetection(t *testing.T) {
 		if len(f.Lines) == 0 {
 			t.Errorf("secret finding without line number: %s", f.Title)
 		}
-		lowered := strings.Contains(strings.Join(f.Evidence, "\n"), "severity lowered from High to Medium")
-		switch {
-		case f.Severity == model.Medium && lowered:
-		case f.Severity == model.High && !lowered:
-		default:
-			t.Errorf("secret severity %s inconsistent with evidence %v", f.Severity, f.Evidence)
-		}
-		switch f.Path {
-		case "~/.zshrc", "~/projects/app/.env", "~/projects/shared/.env":
-			if f.Severity != model.High {
-				t.Errorf("%s must stay High (world-readable or in a group/other-writable folder), got %s", f.Path, f.Severity)
+		if runtime.GOOS != "windows" {
+			lowered := strings.Contains(strings.Join(f.Evidence, "\n"), "severity lowered from High to Medium")
+			switch {
+			case f.Severity == model.Medium && lowered:
+			case f.Severity == model.High && !lowered:
+			default:
+				t.Errorf("secret severity %s inconsistent with evidence %v", f.Severity, f.Evidence)
 			}
-		case "~/.zsh_history", "~/.config/someapp/config.json":
-			if f.Severity != model.Medium {
-				t.Errorf("%s is owner-only in a normal folder: want Medium, got %s", f.Path, f.Severity)
+			switch f.Path {
+			case "~/.zshrc", "~/projects/app/.env", "~/projects/shared/.env":
+				if f.Severity != model.High {
+					t.Errorf("%s must stay High (world-readable or in a group/other-writable folder), got %s", f.Path, f.Severity)
+				}
+			case "~/.zsh_history", "~/.config/someapp/config.json":
+				if f.Severity != model.Medium {
+					t.Errorf("%s is owner-only in a normal folder: want Medium, got %s", f.Path, f.Severity)
+				}
 			}
 		}
 		if len(f.Remediation) < 3 {
@@ -233,7 +236,7 @@ python3   503 demo    9u  IPv6 0x3      0t0  TCP *:8188 (LISTEN)
 	// Claude Desktop path on mac, Chrome path on mac
 	var claude, chrome bool
 	for _, m := range r.Inventory.MCPServers {
-		claude = claude || strings.Contains(m.Source, "Library/Application Support/Claude")
+		claude = claude || strings.Contains(filepath.ToSlash(m.Source), "Library/Application Support/Claude")
 	}
 	for _, e := range r.Inventory.BrowserExtensions {
 		chrome = chrome || e.Browser == "Chrome"
