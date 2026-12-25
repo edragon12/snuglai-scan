@@ -1,0 +1,442 @@
+package scan
+
+import (
+	"bufio"
+	"context"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"snuglai-scan/internal/model"
+)
+
+// RawListener is one listening TCP socket.
+type RawListener struct {
+	Addr    string
+	Port    int
+	PID     int
+	Process string
+}
+
+// ---- known services -----------------------------------------------------------
+
+type svcDef struct {
+	ID, Name  string
+	Product   string   // vuln-table key
+	NoAuth    bool     // default install has no authentication
+	Ambiguous bool     // port is commonly used by unrelated software
+	Hints     []string // process name hints (lower-case substrings)
+}
+
+// svcPorts maps port -> candidate services.
+var svcPorts = map[int][]svcDef{
+	11434: {{ID: "ollama", Name: "Ollama", Product: "ollama", NoAuth: true, Hints: []string{"ollama"}}},
+	3000:  {{ID: "open-webui", Name: "Open WebUI", Product: "open-webui", Ambiguous: true, Hints: []string{"open-webui", "open_webui"}}},
+	8080:  {{ID: "open-webui", Name: "Open WebUI", Product: "open-webui", Ambiguous: true, Hints: []string{"open-webui", "open_webui"}}},
+	7860:  {{ID: "langflow", Name: "Langflow", Product: "langflow", Ambiguous: true, Hints: []string{"langflow"}}, {ID: "gradio", Name: "Gradio app (e.g. text-generation/stable-diffusion UI)", NoAuth: true, Ambiguous: true}},
+	8188:  {{ID: "comfyui", Name: "ComfyUI", NoAuth: true, Hints: []string{"comfy"}}},
+	1234:  {{ID: "lm-studio", Name: "LM Studio local server", NoAuth: true, Hints: []string{"lm studio", "lmstudio", "lm-studio"}}},
+	4000:  {{ID: "litellm", Name: "LiteLLM proxy", Product: "litellm", Ambiguous: true, Hints: []string{"litellm"}}},
+	1337:  {{ID: "jan", Name: "Jan local API server", NoAuth: true, Ambiguous: true, Hints: []string{"jan"}}},
+	4891:  {{ID: "gpt4all", Name: "GPT4All local API server", NoAuth: true, Hints: []string{"gpt4all"}}},
+	8000:  {{ID: "vllm", Name: "vLLM / OpenAI-compatible server", Product: "vllm", NoAuth: true, Ambiguous: true, Hints: []string{"vllm"}}},
+}
+
+// ---- probing ------------------------------------------------------------------
+
+// ---- listing listening sockets --------------------------------------------------
+
+func (s *Scanner) listListeners() ([]RawListener, error) {
+	if s.cfg.Listeners != nil {
+		return s.cfg.Listeners()
+	}
+	switch s.cfg.OS {
+	case "linux":
+		return listLinux(filepath.Join(s.cfg.SysRoot, "proc"))
+	case "darwin":
+		out, err := runCmd("lsof", "-nP", "-iTCP", "-sTCP:LISTEN")
+		if err == nil || len(out) > 0 {
+			return parseLsof(out), nil
+		}
+		out, err = runCmd("netstat", "-an", "-p", "tcp")
+		return parseNetstatBSD(out), err
+	case "windows":
+		out, err := runCmd("netstat", "-ano", "-p", "TCP")
+		return parseNetstatWin(out), err
+	}
+	return nil, fmt.Errorf("unsupported OS %s", s.cfg.OS)
+}
+
+func runCmd(name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	b, err := exec.CommandContext(ctx, name, args...).Output()
+	return string(b), err
+}
+
+func splitHostPort(hp string) (string, int, bool) {
+	i := strings.LastIndexAny(hp, ":.")
+	if i < 0 {
+		return "", 0, false
+	}
+	p, err := strconv.Atoi(hp[i+1:])
+	if err != nil {
+		return "", 0, false
+	}
+	h := strings.Trim(hp[:i], "[]")
+	if h == "*" || h == "" {
+		h = "0.0.0.0"
+	}
+	return h, p, true
+}
+
+func parseLsof(out string) []RawListener {
+	var res []RawListener
+	for _, ln := range strings.Split(out, "\n") {
+		f := strings.Fields(ln)
+		if len(f) < 9 || f[0] == "COMMAND" || !strings.Contains(ln, "LISTEN") {
+			continue
+		}
+		name := f[len(f)-2] // ... NAME (LISTEN)
+		if f[len(f)-1] != "(LISTEN)" {
+			name = f[len(f)-1]
+		}
+		h, p, ok := splitHostPort(name)
+		if !ok {
+			continue
+		}
+		pid, _ := strconv.Atoi(f[1])
+		res = append(res, RawListener{Addr: h, Port: p, PID: pid, Process: unescapeLsof(f[0])})
+	}
+	return res
+}
+
+func unescapeLsof(s string) string { return strings.ReplaceAll(s, `\x20`, " ") }
+
+func parseNetstatBSD(out string) []RawListener {
+	var res []RawListener
+	for _, ln := range strings.Split(out, "\n") {
+		f := strings.Fields(ln)
+		if len(f) < 6 || !strings.HasPrefix(f[0], "tcp") || f[len(f)-1] != "LISTEN" {
+			continue
+		}
+		h, p, ok := splitHostPort(f[3])
+		if !ok {
+			continue
+		}
+		res = append(res, RawListener{Addr: h, Port: p})
+	}
+	return res
+}
+
+func parseNetstatWin(out string) []RawListener {
+	var res []RawListener
+	for _, ln := range strings.Split(out, "\n") {
+		f := strings.Fields(ln)
+		if len(f) < 5 || f[0] != "TCP" || f[3] != "LISTENING" {
+			continue
+		}
+		h, p, ok := splitHostPort(f[1])
+		if !ok {
+			continue
+		}
+		pid, _ := strconv.Atoi(f[4])
+		res = append(res, RawListener{Addr: h, Port: p, PID: pid})
+	}
+	return res
+}
+
+func hexIP(h string) string {
+	b, err := hex.DecodeString(h)
+	if err != nil {
+		return ""
+	}
+	switch len(b) {
+	case 4:
+		return net.IPv4(b[3], b[2], b[1], b[0]).String()
+	case 16:
+		ip := make(net.IP, 16)
+		for w := 0; w < 4; w++ { // each 32-bit word is little-endian
+			for i := 0; i < 4; i++ {
+				ip[w*4+i] = b[w*4+3-i]
+			}
+		}
+		return ip.String()
+	}
+	return ""
+}
+
+type procSock struct {
+	Addr  string
+	Port  int
+	Inode string
+}
+
+// parseProcNet parses /proc/net/tcp or tcp6 content and returns LISTEN sockets.
+func parseProcNet(r io.Reader) []procSock {
+	var res []procSock
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		if len(f) < 10 || f[3] != "0A" {
+			continue
+		}
+		i := strings.LastIndex(f[1], ":")
+		if i < 0 {
+			continue
+		}
+		port, err := strconv.ParseInt(f[1][i+1:], 16, 32)
+		if err != nil {
+			continue
+		}
+		ip := hexIP(f[1][:i])
+		if ip == "" {
+			continue
+		}
+		res = append(res, procSock{ip, int(port), f[9]})
+	}
+	return res
+}
+
+func listLinux(proc string) ([]RawListener, error) {
+	var socks []procSock
+	var firstErr error
+	for _, f := range []string{"net/tcp", "net/tcp6"} {
+		fh, err := os.Open(filepath.Join(proc, f))
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		socks = append(socks, parseProcNet(fh)...)
+		fh.Close()
+	}
+	if len(socks) == 0 && firstErr != nil {
+		return nil, firstErr
+	}
+	// Best effort inode -> process (only works for our own processes unless root).
+	owner := map[string]RawListener{}
+	if dirs, err := filepath.Glob(filepath.Join(proc, "[0-9]*", "fd")); err == nil {
+		for _, d := range dirs {
+			ents, err := os.ReadDir(d)
+			if err != nil {
+				continue
+			}
+			for _, e := range ents {
+				l, err := os.Readlink(filepath.Join(d, e.Name()))
+				if err != nil || !strings.HasPrefix(l, "socket:[") {
+					continue
+				}
+				in := strings.TrimSuffix(strings.TrimPrefix(l, "socket:["), "]")
+				pidDir := filepath.Dir(d)
+				pid, _ := strconv.Atoi(filepath.Base(pidDir))
+				comm, _ := os.ReadFile(filepath.Join(pidDir, "comm"))
+				owner[in] = RawListener{PID: pid, Process: strings.TrimSpace(string(comm))}
+			}
+		}
+	}
+	var res []RawListener
+	for _, sk := range socks {
+		o := owner[sk.Inode]
+		res = append(res, RawListener{Addr: sk.Addr, Port: sk.Port, PID: o.PID, Process: o.Process})
+	}
+	return res, nil
+}
+
+// ---- classification -----------------------------------------------------------
+
+// Scope classifies a bind address.
+func Scope(addr string) string {
+	a := strings.ToLower(strings.Trim(addr, "[]"))
+	if i := strings.LastIndex(a, "%"); i >= 0 {
+		a = a[:i]
+	}
+	switch a {
+	case "0.0.0.0", "::", "", "*":
+		return "all-interfaces"
+	case "::1", "localhost":
+		return "loopback"
+	}
+	if strings.HasPrefix(a, "::ffff:") {
+		a = strings.TrimPrefix(a, "::ffff:")
+	}
+	if ip := net.ParseIP(a); ip != nil {
+		if ip.IsLoopback() {
+			return "loopback"
+		}
+		if ip.IsUnspecified() {
+			return "all-interfaces"
+		}
+	}
+	return "interface"
+}
+
+func (s *Scanner) checkServices() {
+	raw, err := s.listListeners()
+	if err != nil && len(raw) == 0 {
+		s.note("could not list listening sockets: " + err.Error())
+		return
+	}
+	type agg struct {
+		scope string
+		addrs []string
+		l     RawListener
+	}
+	rank := map[string]int{"loopback": 0, "interface": 1, "all-interfaces": 2}
+	byPort := map[int]*agg{}
+	for _, l := range raw {
+		if _, ok := svcPorts[l.Port]; !ok {
+			continue
+		}
+		sc := Scope(l.Addr)
+		a := byPort[l.Port]
+		if a == nil {
+			a = &agg{scope: sc, l: l}
+			byPort[l.Port] = a
+		}
+		if rank[sc] > rank[a.scope] {
+			a.scope = sc
+		}
+		a.addrs = append(a.addrs, l.Addr)
+		if a.l.Process == "" {
+			a.l = l
+		}
+	}
+	var ports []int
+	for p := range byPort {
+		ports = append(ports, p)
+	}
+	sort.Ints(ports)
+
+	prober := s.cfg.Prober
+	if prober == nil {
+		prober = defaultProber(newProbeClient())
+	}
+	for _, port := range ports {
+		a := byPort[port]
+		cands := svcPorts[port]
+		var ids []string
+		for _, c := range cands {
+			ids = append(ids, c.ID)
+		}
+		// 1) identify by process name hint
+		var def *svcDef
+		conf := "possible"
+		pname := strings.ToLower(a.l.Process)
+		for i := range cands {
+			for _, h := range cands[i].Hints {
+				if pname != "" && strings.Contains(pname, h) {
+					def, conf = &cands[i], "likely"
+				}
+			}
+		}
+		if def == nil && !cands[0].Ambiguous {
+			def, conf = &cands[0], "likely"
+		}
+		// 1b) published port of a known AI container image
+		if cid, ok := s.ctrPorts[port]; ok && conf != "confirmed" {
+			for i := range cands {
+				if cands[i].ID == cid {
+					def, conf = &cands[i], "likely"
+				}
+			}
+		}
+		// 2) confirm and read the version with a localhost-only probe
+		version := ""
+		if s.cfg.Probe {
+			pr := prober(port, ids)
+			for _, tl := range pr.Trace {
+				if s.cfg.DebugProbe != nil {
+					s.cfg.DebugProbe(tl)
+				}
+			}
+			if pr.Service == "" && len(pr.Trace) > 0 {
+				s.note(fmt.Sprintf("probe of port %d did not identify a service: %s", port, strings.Join(pr.Trace, " | ")))
+			}
+			if pr.Service != "" {
+				for i := range cands {
+					if cands[i].ID == pr.Service {
+						def, conf, version = &cands[i], "confirmed", pr.Version
+					}
+				}
+			}
+		}
+		li := model.Listener{Port: port, Addr: strings.Join(dedupe(a.addrs), ","), Scope: a.scope, Process: a.l.Process, PID: a.l.PID, Confidence: conf, Version: version}
+		if def == nil {
+			def = &cands[0]
+		}
+		li.Service = def.Name
+		s.rep.Inventory.Listeners = append(s.rep.Inventory.Listeners, li)
+		exposed := a.scope != "loopback"
+		if version != "" && def.Product != "" {
+			s.observe(def.Product, version, fmt.Sprintf("running service on port %d", port), exposed)
+		}
+		s.addListenerFinding(li, *def, exposed)
+	}
+}
+
+func (s *Scanner) addListenerFinding(li model.Listener, def svcDef, exposed bool) {
+	ev := []string{
+		fmt.Sprintf("port %d bound to %s (%s)", li.Port, li.Addr, li.Scope),
+		"identification: " + li.Confidence,
+	}
+	if li.Process != "" {
+		ev = append(ev, fmt.Sprintf("process: %s (pid %d)", li.Process, li.PID))
+	}
+	if li.Version != "" {
+		ev = append(ev, "version reported by localhost probe: "+li.Version)
+	}
+	name := def.Name
+	if li.Confidence == "possible" && !(exposed && li.Confidence == "possible") {
+		name = "possible " + name
+	}
+	f := model.Finding{Rule: "service." + def.ID, Check: "services", Path: fmt.Sprintf("tcp/%d", li.Port), Evidence: ev, Key: fmt.Sprintf("svc|%d", li.Port)}
+	switch {
+	case !exposed:
+		f.Severity = model.Info
+		f.Title = fmt.Sprintf("%s listening on localhost only (port %d)", name, li.Port)
+		f.Impact = "Only processes on this machine can reach it. Still, any local process or malicious web page that can reach localhost may talk to an unauthenticated local AI API."
+		f.Fix = "No action required if the service is approved. Keep it bound to 127.0.0.1."
+	case li.Confidence == "possible":
+		f.Severity = model.Low
+		f.Title = fmt.Sprintf("Port %d is open to the network and may be %s", li.Port, name)
+		f.Impact = "Something is listening on a port commonly used by a local AI service, on all or non-loopback interfaces. It could not be confirmed (run without --no-probe to identify it)."
+		f.Fix = "Identify the process (lsof -nP -iTCP:" + strconv.Itoa(li.Port) + " -sTCP:LISTEN) and bind it to 127.0.0.1 or firewall the port if it is an AI service."
+	case def.NoAuth:
+		f.Severity = model.High
+		f.Title = fmt.Sprintf("%s is exposed beyond localhost (port %d)", name, li.Port)
+		f.Impact = "This service has no authentication by default. Anyone who can reach the port (LAN, VPN, guest Wi-Fi, or the internet if forwarded) can use your compute, read/steal models and prompts, and trigger server-side bugs."
+		f.Fix = bindFix(def.ID, li.Port)
+	default:
+		f.Severity = model.Medium
+		f.Title = fmt.Sprintf("%s is exposed beyond localhost (port %d)", name, li.Port)
+		f.Impact = "The service accepts connections from other machines. It supports authentication, but weak or default settings, open sign-up, or unpatched versions make this a common compromise path."
+		f.Fix = bindFix(def.ID, li.Port)
+	}
+	s.add(f)
+}
+
+func bindFix(id string, port int) string {
+	switch id {
+	case "ollama":
+		return "Set OLLAMA_HOST=127.0.0.1:11434 (macOS: `launchctl setenv OLLAMA_HOST 127.0.0.1:11434` then restart Ollama; Linux: `systemctl edit ollama` and set Environment=\"OLLAMA_HOST=127.0.0.1:11434\"). If remote access is needed, put an authenticating reverse proxy or VPN in front."
+	case "open-webui":
+		return "Bind to 127.0.0.1 (`--host 127.0.0.1` / publish the container port as 127.0.0.1:3000:8080), disable open sign-up, enable SSO/strong admin passwords, and front it with an authenticated reverse proxy or VPN."
+	case "langflow":
+		return "Run with LANGFLOW_HOST=127.0.0.1, enable authentication (LANGFLOW_AUTO_LOGIN=False with a superuser), and upgrade to the latest release."
+	case "comfyui":
+		return "Start ComfyUI with --listen 127.0.0.1 (the default) and avoid --listen 0.0.0.0; ComfyUI has no authentication."
+	case "lm-studio":
+		return "In LM Studio > Developer, turn off \"Serve on Local Network\" so the server binds to localhost only."
+	}
+	return fmt.Sprintf("Bind the service to 127.0.0.1 (or firewall tcp/%d) and place an authenticating reverse proxy or VPN in front if remote access is required.", port)
+}

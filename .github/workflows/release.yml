@@ -1,0 +1,162 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build (for a dry run; no release is published on manual runs)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build release artifacts
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ inputs.tag }}"
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "Version: ${tag#v}"
+
+      - name: Test
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+
+      - name: Build all targets
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          export CGO_ENABLED=0
+          for t in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; do
+            os="${t%/*}"; arch="${t#*/}"
+            ext=""; [ "$os" = "windows" ] && ext=".exe"
+            bin="snuglai-scan-${os}-${arch}${ext}"
+            echo "building $bin"
+            GOOS="$os" GOARCH="$arch" go build -trimpath -buildvcs=false \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "release/${bin}" ./cmd/snuglai-scan
+          done
+
+      # -------------------------------------------------------------------
+      # OPTIONAL: macOS Developer ID signing + Apple notarization
+      # Uncomment once these repository secrets exist:
+      #   MACOS_CERT_P12_BASE64        Developer ID Application certificate (.p12), base64
+      #   MACOS_CERT_PASSWORD          password for that .p12
+      #   MACOS_SIGN_IDENTITY          e.g. "Developer ID Application: <Name> (<TEAMID>)"
+      #   APPLE_NOTARY_KEY_P8_BASE64   App Store Connect API key (.p8), base64
+      #   APPLE_NOTARY_KEY_ID          key ID
+      #   APPLE_NOTARY_ISSUER_ID       issuer ID
+      # Signing on Linux CI needs a cross-platform signer; alternatively keep
+      # signing + notarizing on a Mac as today and upload the signed .pkg to
+      # the release with: gh release upload "v$VERSION" signed-macos/*.pkg
+      #
+      # Current process: the macOS binaries built here are UNSIGNED. The
+      # signed and notarized macOS artifacts (universal binary, per-arch
+      # binaries, .pkg and signed zip) are produced separately by the Mac mini
+      # signing flow and attached to the GitHub Release afterwards with
+      #   gh release upload "v$VERSION" <signed files>
+      # If signed macOS files replace unsigned ones, regenerate SHA256SUMS on
+      # the release so it matches the attached files.
+      # -------------------------------------------------------------------
+      # - name: Sign and notarize macOS binaries
+      #   env:
+      #     MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+      #     MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      #     MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      #     APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+      #     APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+      #     APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+      #   run: |
+      #     echo "TODO: import certificate, sign darwin binaries, submit to notarytool, staple"
+
+      # -------------------------------------------------------------------
+      # OPTIONAL: Windows Authenticode signing with Azure Trusted Signing
+      # Uncomment once these exist:
+      #   vars.AZURE_TENANT_ID, vars.AZURE_CLIENT_ID           (OIDC federated app)
+      #   vars.TRUSTED_SIGNING_ENDPOINT                       e.g. https://eus.codesigning.azure.net
+      #   vars.TRUSTED_SIGNING_ACCOUNT                        Trusted Signing account name
+      #   vars.TRUSTED_SIGNING_CERT_PROFILE                   certificate profile name
+      # and the job has: permissions: { id-token: write, contents: write }
+      # -------------------------------------------------------------------
+      # - name: Azure login (OIDC)
+      #   uses: azure/login@v2
+      #   with:
+      #     tenant-id: ${{ vars.AZURE_TENANT_ID }}
+      #     client-id: ${{ vars.AZURE_CLIENT_ID }}
+      #     subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # - name: Sign Windows binary
+      #   uses: azure/trusted-signing-action@v0
+      #   with:
+      #     endpoint: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+      #     trusted-signing-account-name: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
+      #     certificate-profile-name: ${{ vars.TRUSTED_SIGNING_CERT_PROFILE }}
+      #     files-folder: release
+      #     files-folder-filter: exe
+      #     file-digest: SHA256
+      #     timestamp-rfc3161: http://timestamp.acs.microsoft.com
+      #     timestamp-digest: SHA256
+
+      - name: Package archives
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd release
+          for f in snuglai-scan-darwin-* snuglai-scan-linux-*; do
+            os_arch="${f#snuglai-scan-}"
+            stage="$(mktemp -d)/snuglai-scan"
+            mkdir -p "$stage"
+            cp "$f" "$stage/snuglai-scan"; chmod +x "$stage/snuglai-scan"
+            cp ../README.md ../LICENSE "$stage/"
+            tar -C "$(dirname "$stage")" -czf "snuglai-scan_${VERSION}_${os_arch}.tar.gz" snuglai-scan
+          done
+          stage="$(mktemp -d)/snuglai-scan"
+          mkdir -p "$stage"
+          cp snuglai-scan-windows-amd64.exe "$stage/snuglai-scan.exe"
+          cp ../README.md ../LICENSE "$stage/"
+          python3 -m zipfile -c "snuglai-scan_${VERSION}_windows_amd64.zip" "$stage"
+          # SHA256SUMS covers the bare binaries and the archives (archives use "_" after the name)
+          sha256sum snuglai-scan-* snuglai-scan_* | sort -k2 > SHA256SUMS
+          ls -la
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.ver.outputs.version }}
+          path: release/
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "v${VERSION}" release/* \
+            --title "snuglai-scan v${VERSION}" \
+            --generate-notes \
+            --verify-tag

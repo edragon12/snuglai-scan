@@ -1,0 +1,169 @@
+package scan
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"snuglai-scan/internal/model"
+)
+
+//go:embed vulns.json
+var vulnJSON []byte
+
+type vulnEntry struct {
+	ID              string `json:"id"`
+	Product         string `json:"product"`
+	Display         string `json:"display"`
+	CVE             string `json:"cve"`
+	FixedIn         string `json:"fixed_in"`
+	Severity        string `json:"severity"`
+	ExposedSeverity string `json:"exposed_severity"`
+	Title           string `json:"title"`
+	Summary         string `json:"summary"`
+	Fix             string `json:"fix"`
+	Source          string `json:"source"`
+	Verified        bool   `json:"verified"`
+}
+
+type vulnTable struct {
+	Note    string      `json:"_note"`
+	Updated string      `json:"updated"`
+	Entries []vulnEntry `json:"entries"`
+}
+
+func loadVulns() vulnTable {
+	var t vulnTable
+	_ = json.Unmarshal(vulnJSON, &t)
+	return t
+}
+
+func vulnNote() string {
+	t := loadVulns()
+	return fmt.Sprintf("Known-vulnerability table (updated %s, %d entries) is a curated advisory list maintained by Snuglai; verify against vendor advisories before acting.", t.Updated, len(t.Entries))
+}
+
+var verNum = regexp.MustCompile(`\d+`)
+
+// ParseVersion extracts the leading numeric components ("v0.34.1-rc2" -> [0 34 1], "main-v1.108.9" -> [1 108 9]).
+func ParseVersion(v string) []int {
+	v = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(v), "main-")) // LiteLLM release tags: main-v1.108.9
+	v = strings.TrimPrefix(v, "v")
+	// cut at first character that is not digit or dot
+	end := 0
+	for end < len(v) && (v[end] == '.' || (v[end] >= '0' && v[end] <= '9')) {
+		end++
+	}
+	var out []int
+	for _, p := range strings.Split(v[:end], ".") {
+		if p == "" {
+			continue
+		}
+		n, err := strconv.Atoi(verNum.FindString(p))
+		if err != nil {
+			break
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// VersionLess reports a < b. Missing components count as 0. Unparseable -> false.
+func VersionLess(a, b string) bool {
+	x, y := ParseVersion(a), ParseVersion(b)
+	if len(x) == 0 || len(y) == 0 {
+		return false
+	}
+	for i := 0; i < len(x) || i < len(y); i++ {
+		var p, q int
+		if i < len(x) {
+			p = x[i]
+		}
+		if i < len(y) {
+			q = y[i]
+		}
+		if p != q {
+			return p < q
+		}
+	}
+	return false
+}
+
+type versionObs struct {
+	Product string
+	Version string
+	Source  string
+	Exposed bool
+}
+
+func (s *Scanner) observe(product, version, source string, exposed bool) {
+	s.obs = append(s.obs, versionObs{product, version, source, exposed})
+}
+
+func (s *Scanner) checkVersions() {
+	tbl := loadVulns()
+	type key struct{ p, v string }
+	grouped := map[key]*versionObs{}
+	srcs := map[key][]string{}
+	var order []key
+	for _, o := range s.obs {
+		k := key{o.Product, o.Version}
+		if g, ok := grouped[k]; ok {
+			g.Exposed = g.Exposed || o.Exposed
+		} else {
+			c := o
+			grouped[k] = &c
+			order = append(order, k)
+		}
+		srcs[k] = append(srcs[k], o.Source)
+	}
+	for _, k := range order {
+		o := grouped[k]
+		for _, e := range tbl.Entries {
+			if e.Product != k.p {
+				continue
+			}
+			if o.Version == "" || !VersionLess(o.Version, e.FixedIn) {
+				continue
+			}
+			sev, _ := model.ParseSeverity(e.Severity)
+			if o.Exposed {
+				if es, ok := model.ParseSeverity(e.ExposedSeverity); ok && es > sev {
+					sev = es
+				}
+			}
+			ev := []string{
+				fmt.Sprintf("%s version %s detected (fixed in %s)", e.Display, o.Version, e.FixedIn),
+				"seen via: " + strings.Join(dedupe(srcs[k]), "; "),
+			}
+			if o.Exposed {
+				ev = append(ev, "the running service is listening beyond localhost, which raises severity")
+			}
+			ev = append(ev, "advisory data: "+e.Source+" (verified="+strconv.FormatBool(e.Verified)+")")
+			f := model.Finding{
+				Rule: "vuln." + e.ID, Check: "vulnerabilities", Severity: sev, Title: e.Title,
+				Evidence: ev, Impact: e.Summary, Fix: e.Fix,
+				Key: "vuln|" + e.ID + "|" + o.Version,
+			}
+			if e.CVE != "" {
+				f.Refs = []string{e.CVE}
+			}
+			s.add(f)
+		}
+	}
+}
+
+func dedupe(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, x := range in {
+		if !seen[x] {
+			seen[x] = true
+			out = append(out, x)
+		}
+	}
+	return out
+}
