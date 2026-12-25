@@ -1,0 +1,90 @@
+{
+  "_note": "Curated advisory list maintained by Snuglai. Entries should be verified against vendor advisories before acting. Edit this file and rebuild to update (go:embed).",
+  "updated": "2026-12-23",
+  "entries": [
+    {
+      "id": "OLLAMA-001",
+      "product": "ollama",
+      "display": "Ollama",
+      "cve": "CVE-2026-103663",
+      "fixed_in": "0.35.0",
+      "severity": "high",
+      "exposed_severity": "critical",
+      "title": "Ollama older than 0.35.0: unauthenticated file write outside the model directory",
+      "summary": "An unauthenticated API caller can write files outside the Ollama model directory. Ollama has no built-in authentication, so any host that can reach the port can attempt it.",
+      "fix": "Upgrade Ollama to 0.35.0 or later (macOS: re-download/update the app; Linux: re-run the official install script or update your package). Until then, bind Ollama to 127.0.0.1 only.",
+      "source": "from a curated advisory list, verify against vendor advisories before acting",
+      "verified": false
+    },
+    {
+      "id": "OPENWEBUI-001",
+      "product": "open-webui",
+      "display": "Open WebUI",
+      "cve": "",
+      "fixed_in": "0.11.4",
+      "severity": "high",
+      "exposed_severity": "critical",
+      "title": "Open WebUI older than 0.11.4: known vulnerabilities fixed in 0.11.4",
+      "summary": "Versions before 0.11.4 are listed as vulnerable in the curated advisory list. The exact advisory/CVE was not recorded in the seed table - look it up before quoting it to a client.",
+      "fix": "Upgrade Open WebUI to 0.11.4 or later (pip install -U open-webui, or pull the newer container image) and keep sign-up disabled / put it behind a VPN or reverse proxy with SSO.",
+      "source": "from a curated advisory list, verify against vendor advisories before acting",
+      "verified": false
+    },
+    {
+      "id": "LANGFLOW-001",
+      "product": "langflow",
+      "display": "Langflow",
+      "cve": "",
+      "fixed_in": "1.13.0",
+      "severity": "critical",
+      "exposed_severity": "critical",
+      "title": "Langflow older than 1.13.0: critical authentication bypass / remote code execution",
+      "summary": "Versions before 1.13.0 are listed as having a critical auth bypass / RCE in the curated advisory list. Langflow executes user-supplied Python, so this is effectively remote code execution on the host. The exact CVE was not recorded in the seed table - verify before quoting it.",
+      "fix": "Upgrade Langflow to 1.13.0 or later immediately, and do not expose it beyond 127.0.0.1 until upgraded.",
+      "source": "from a curated advisory list, verify against vendor advisories before acting",
+      "verified": false
+    },
+    {
+      "id": "OPENWEBUI-002",
+      "product": "open-webui",
+      "display": "Open WebUI",
+      "cve": "CVE-2026-140117",
+      "fixed_in": "0.12.0",
+      "severity": "medium",
+      "exposed_severity": "medium",
+      "title": "Open WebUI older than 0.12.0: a crafted link can change data in a signed-in user's account (CVE-2026-140117)",
+      "summary": "Before 0.12.0, opening a link from another site while signed in to Open WebUI could create a note or submit an attacker-chosen prompt as that user without any confirmation. Each prompt link also spends model capacity, and the content-fetch parameters make the server request an attacker-chosen address (subject to Open WebUI's address filter). The attacker needs no account and sees no response; no other account is affected. Vendor severity: moderate.",
+      "fix": "Upgrade Open WebUI to 0.12.0 or later (pip install -U open-webui, or pull a pinned 0.12.0+ container image). No configuration change is needed. Until then, avoid opening untrusted links while signed in to the instance.",
+      "source": "vendor security advisory GHSA-vmv4-587g-282m (open-webui/open-webui) and CVE record CVE-2026-140117, checked 2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "LITELLM-001",
+      "product": "litellm",
+      "display": "LiteLLM proxy",
+      "cve": "CVE-2026-147680",
+      "fixed_in": "1.103.0",
+      "severity": "high",
+      "exposed_severity": "high",
+      "title": "LiteLLM proxy older than 1.103.0: a client-supplied api_base/api_key can poison the shared deployment list (CVE-2026-147680)",
+      "summary": "From 1.63.2 until 1.103.0 the proxy added deployments built from a request's own api_key, api_base or base_url to the router's shared list, where they stayed until restart. Other users' requests could then be sent on the caller's key or, where client-side credentials are allowed, to an attacker-controlled server, exposing those users' prompts and the operator's provider API key. The attacker must be able to call the proxy. Vendor severity: high (CVSS 8.4 per the CVE record).",
+      "fix": "Upgrade LiteLLM to 1.103.0 or later (pip install -U 'litellm[proxy]', or pull a pinned newer container image) and restart the proxy. Until then, do not enable allow_client_side_credentials or forward_llm_provider_auth_headers, and keep the proxy on 127.0.0.1 or behind a VPN.",
+      "source": "vendor security advisory GHSA-m8fp-3f3g-j5p7 (BerriAI/litellm) and CVE record CVE-2026-147680, checked 2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "LITELLM-002",
+      "product": "litellm",
+      "display": "LiteLLM proxy",
+      "cve": "CVE-2026-145675",
+      "fixed_in": "1.110.2",
+      "severity": "medium",
+      "exposed_severity": "medium",
+      "title": "LiteLLM proxy older than 1.110.2: a userless virtual key can read records of other userless keys via /key/info (CVE-2026-145675)",
+      "summary": "A non-admin virtual key that is not assigned to a user (a service-account key, or a key created without a user_id) could read the stored record of any other virtual key that is also not assigned to a user, including keys belonging to other teams. The exposed record includes the key's alias, team, allowed models, budgets, spend and metadata. Raw API keys and key hashes are not returned, and the issue does not allow changing or deleting keys or using another key. Vendor severity: moderate (CVSS 3.1 4.3). The fix was released on several lines: 1.106.12, 1.108.13, 1.109.3 and 1.110.2. This scanner uses one fixed version, 1.110.2, so it can also flag patched releases on the earlier lines (1.106.12 up to 1.108.0, 1.108.13 up to 1.109.0, and 1.109.3 up to 1.110.0); check the version against those line fixes before acting.",
+      "fix": "Upgrade LiteLLM to 1.110.2 or later, or to the patched release of your line (1.106.12, 1.108.13 or 1.109.3): pip install -U 'litellm[proxy]', or pull a pinned newer container image, then restart the proxy. Until then, avoid handing out virtual keys that are not assigned to a user.",
+      "source": "vendor security advisory GHSA-4xm2-x5g5-wc8q (BerriAI/litellm) and CVE record CVE-2026-145675 (CNA VulnCheck; NVD and OSV list the same ranges), checked 2026-12-09",
+      "verified": true
+    }
+  ]
+}

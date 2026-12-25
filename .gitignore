@@ -1,0 +1,49 @@
+# Build output
+/dist/
+/out/
+/build/
+*.exe
+# locally built binaries at the repo root (anchored so cmd/snuglai-scan/ source is kept)
+/snuglai-scan
+/snuglai-scan-*
+/snuglai-scan.exe
+
+# Release and signing artifacts (publish these as GitHub Release assets, never commit them)
+release-bins-*/
+mac-signing-*/
+signed-macos-*/
+client-kits-*/
+client-kit/
+*.pkg
+*.zip
+*.tar.gz
+*.dmg
+
+# Local scan reports (they contain hostnames, usernames, file paths and network details)
+snuglai-report/
+snuglai-ai-risk-*
+samples/private/
+*.report.html
+*.report.json
+
+# Secrets and local configuration
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Test and coverage output
+coverage.out
+coverage.html
+*.test
