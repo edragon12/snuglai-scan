@@ -1,4 +1,4 @@
-# snuglai-scan v0.2.10 - the scanner behind the Snuglai AI Risk Audit (spec)
+# snuglai-scan v0.3.0 - the scanner behind the Snuglai AI Risk Audit (spec)
 
 Owner: Snuglai (snuglai.com). Product name: **Snuglai AI Risk Audit**; command: `snuglai-scan`.
 
@@ -8,10 +8,10 @@ Give a small company (that cannot afford CrowdStrike Falcon / SentinelOne / Neo-
 Non-goals: real-time protection, prompt/traffic inspection, blocking, automatic remediation (the report only explains the fix steps; nothing is changed), malware detection, a console.
 
 ## 2. Operating model
-- **One-shot**: run -> scan -> write report -> exit. No daemon, no service, no persistence, no auto-update.
+- **One-shot scan**: run -> scan -> write report -> exit. No custom daemon and no auto-update. Optional `schedule install` registers a user-level OS job (launchd, systemd/cron, or Task Scheduler) that later invokes the same one-shot scan.
 - **Single static binary** `snuglai-scan` (Go, `CGO_ENABLED=0`, standard library only - no third-party dependencies to audit). Targets: darwin/arm64, darwin/amd64, linux/amd64, linux/arm64 (windows/amd64 compiles, untested).
-- **Read-only**: never modifies, deletes or moves anything scanned. Only writes the report files into `--out`.
-- **Local-only**: no network calls except optional `GET` requests to `127.0.0.1` on well-known AI ports to read a service's name/version (`--no-probe` disables even that). No proxy use, no DNS, no telemetry, no update check, no key validation against providers.
+- **Read-only scan**: never modifies, deletes or moves anything scanned. Only writes the report files into `--out`. `schedule install` / `remove` write or delete the scheduler job the user asked for.
+- **Offline by default**: a regular scan makes no network calls except optional `GET` requests to `127.0.0.1` on well-known AI ports to read a service's name/version (`--no-probe` disables even that). No proxy use, no DNS, no telemetry, no update check, no key validation against providers. Outbound calls happen only when the user opts in with `--notify-*` or runs `snuglai-scan check-update`.
 - **Runs as the logged-in user** (no root needed). Unreadable paths are counted and reported, not escalated.
 
 ## 3. Checks (v0.1)
@@ -113,7 +113,12 @@ Not built (proposals): running-agent process inventory, egress/proxy audit, agen
 2. **HTML report** "Snuglai AI Risk Audit" (single self-contained file: inline CSS, embedded Snuglai logo as base64, no JS, no external requests, CSP `default-src 'none'; img-src data:`). Cover (client, computer, date, prepared-by, scanner version), a plain-English **executive summary** for a small-business owner (verdict, score gauge, top 3 risk themes, "what to do first"), a critical/high table, every finding with location, redacted evidence, why it matters and fix, informational items, inventory tables, "what this audit covers". Print-friendly (A4 `@page`, no collapsed sections, running footer "Prepared by Snuglai · snuglai.com" plus the contact line) so "Print to PDF" gives a client-ready document.
 3. **JSON** (`schema: snuglai-scan/1`; additive in 0.2.6: `inventory.agent_assets`, see 3b): host, score/grade/counts, findings (stable fields: `id, rule, check, severity, title, path, lines, evidence, impact, fix, refs`; additive in 0.2.2: `remediation` (list of steps), `network.ipv6_hidden`, `network.interfaces[].ipv6_enabled`, `network.docker_networks[].ipv6_enabled`; the schema stays `snuglai-scan/1` and consumers that ignore unknown fields keep working), inventory, coverage. Designed so a later roll-up can aggregate many hosts (join on `rule`, `severity`, secret fingerprint IDs).
 Report files: `snuglai-ai-risk-<host>-<timestamp>.html` / `.json`.
-Flags: `--include-protected-folders`, `--timeout DUR`, `--out DIR`, `--json-only`, `--no-probe`, `--home PATH`, `--client NAME`, `--prepared-by TEXT`, `--contact TEXT`, `--exec-versions`, `--max-depth N`, `--fail-on SEV`, `--quiet`, `--no-color`, `--version`.
+Flags: `--include-protected-folders`, `--timeout DUR`, `--out DIR`, `--json-only`, `--no-probe`, `--home PATH`, `--client NAME`, `--prepared-by TEXT`, `--contact TEXT`, `--exec-versions`, `--max-depth N`, `--fail-on SEV`, `--quiet`, `--no-color`, `--version`, `--baseline FILE`.
+
+### 5a. v0.3.0 scheduled scans, notifications, and update check
+- `snuglai-scan schedule install --every daily|weekly [--at HH:MM] --out DIR` plus optional `--notify-*` pass-through. macOS: `~/Library/LaunchAgents/com.snuglai.scan.plist`. Linux: user systemd service+timer, crontab fallback. Windows: `schtasks` task `SnuglaiScan`. `status` reports cadence, command, and output path. `remove` unloads the job and leaves past reports. Scheduled runs invoke `schedule run`, which passes `--baseline` at `snuglai-baseline.json` (or the newest previous JSON) and then refreshes that copy.
+- `--notify-slack [url]`, `--notify-webhook [url]`, `--notify-email` + `--email-to`, `--notify-on-change`. Default scan stays offline. Payloads: host, score/grade, counts, baseline deltas, top finding titles. No secrets, evidence, or file contents. SMTP credentials only from `SNUGLAI_SMTP_*`.
+- `snuglai-scan check-update` queries GitHub Releases only when invoked. Prints whether an update exists and the `brew upgrade snuglai-scan` / Releases URL instructions.
 
 ## 6. Privacy rules (hard requirements, enforced by tests)
 - **Never output a secret value.** For a key, record only: provider/type, file path (home shown as `~`), line number(s), vendor prefix (e.g. `sk-ant-`), length, and the first 8 hex chars of its SHA-256 as a fingerprint (stable for de-duplication across machines, not reversible in practice).

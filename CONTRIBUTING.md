@@ -37,6 +37,9 @@ Run the end-to-end leak check (builds a fixture home with planted **fake** secre
 | `internal/scan/vulns.json` | Curated vulnerability table (embedded at build time) |
 | `internal/redact/` | Secret scrubbing applied to all output |
 | `internal/report/` | HTML, JSON, and terminal report rendering |
+| `internal/schedule/` | Native OS scheduled-scan templates and install/status/remove |
+| `internal/notify/` | Opt-in Slack, webhook, and email notifications |
+| `internal/updatecheck/` | Opt-in GitHub Releases update check |
 | `internal/fixture/` | Test fixture data |
 | `docs/` | Supporting documentation |
 
@@ -44,8 +47,8 @@ Run the end-to-end leak check (builds a fixture home with planted **fake** secre
 
 These are hard requirements. Tests enforce most of them.
 
-1. **Read-only.** A check must never write, modify, delete, or execute the files it inspects. The only files the scanner writes are its own reports.
-2. **No network beyond localhost.** Never contact remote hosts. Localhost probes must stay `GET` requests to `127.0.0.1` and must respect `--no-probe`.
+1. **Read-only.** A check must never write, modify, delete, or execute the files it inspects. The only files a scan writes are its own reports. Scheduler files are written only by `schedule install` / `schedule remove`.
+2. **No network beyond localhost on a default scan.** A regular scan must never contact remote hosts. Localhost probes must stay `GET` requests to `127.0.0.1` and must respect `--no-probe`. Outbound calls are allowed only for explicit opt-in paths: `--notify-*` and `snuglai-scan check-update`.
 3. **Never output a secret.** Report only the secret type, path (home shown as `~`), line number, vendor prefix, length, and a short hash fingerprint. Pass strings through the redaction package.
 4. **Never hang.** Reads of files and folders must use the existing timeouts, and the overall `--timeout` must be respected.
 5. **Keep the JSON schema stable.** Add fields; do not rename or remove existing ones.

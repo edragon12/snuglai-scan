@@ -1,4 +1,5 @@
 // snuglai-scan: one-shot, read-only, local-only AI security scan for an endpoint.
+// Subcommands schedule and check-update are opt-in; a default scan stays offline.
 package main
 
 import (
@@ -8,11 +9,15 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 	"time"
 
 	"snuglai-scan/internal/model"
+	"snuglai-scan/internal/notify"
 	"snuglai-scan/internal/report"
 	"snuglai-scan/internal/scan"
+	"snuglai-scan/internal/schedule"
+	"snuglai-scan/internal/updatecheck"
 )
 
 var version = scan.Version // overridden with -ldflags "-X main.version=..."
@@ -20,6 +25,33 @@ var version = scan.Version // overridden with -ldflags "-X main.version=..."
 func main() { os.Exit(run()) }
 
 func run() int {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "schedule":
+			return runSchedule(os.Args[2:])
+		case "check-update":
+			return runCheckUpdate(os.Args[2:])
+		}
+	}
+	return runScan(os.Args[1:], scanRunOpts{})
+}
+
+type scanRunOpts struct {
+	forceBaseline string
+	loadNotifyEnv bool
+	afterJSON     func(jsonPath string)
+}
+
+type notifyCLI struct {
+	slackSet, webhookSet bool
+	slackURL, webhookURL string
+	email                bool
+	emailTo              string
+	onChange             bool
+}
+
+func runScan(args []string, extra scanRunOpts) int {
+	args, ncli := extractNotifyArgs(args)
 	fs := flag.NewFlagSet("snuglai-scan", flag.ContinueOnError)
 	out := fs.String("out", "snuglai-report", "directory to write the HTML and JSON reports to (created if missing)")
 	jsonOnly := fs.Bool("json-only", false, "write only the JSON report (no HTML)")
@@ -46,16 +78,34 @@ func run() int {
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, `snuglai-scan %s - Snuglai AI Risk Audit scanner (one-shot, read-only, local-only, no telemetry)
 
+A default scan is 100%% offline: it makes no outbound network calls except optional GET requests to 127.0.0.1.
+
 Usage: snuglai-scan [flags]
+       snuglai-scan schedule install|status|remove|run [flags]
+       snuglai-scan check-update
+
+Commands:
+  schedule       install, inspect, or remove a native OS scheduled scan (launchd, systemd/cron, Task Scheduler)
+  check-update   check GitHub Releases for a newer version (opt-in; never runs during a scan)
 
 Flags:
 `, version)
 		fs.PrintDefaults()
-		fmt.Fprintf(os.Stderr, "\nExit codes: 0 ok, 1 error, 2 findings at/above --fail-on.\n"+
-			"\nSource (free and open source): https://github.com/edragon12/snuglai-scan\n"+
-			"Done-for-you AI Risk Audit for teams and businesses: https://snuglai.com/ai-risk-audit.html\n")
+		fmt.Fprintf(os.Stderr, `
+Opt-in notifications (a default scan never uses the network for these):
+  --notify-slack [url]     post a summary to Slack (or SNUGLAI_SLACK_WEBHOOK)
+  --notify-webhook [url]   post a JSON summary (or SNUGLAI_WEBHOOK_URL)
+  --notify-email           send a summary email; requires --email-to and SMTP env vars
+  --email-to ADDRESS       recipient for --notify-email
+  --notify-on-change       with --baseline, skip notification when there are 0 new findings and the score did not decrease
+
+Exit codes: 0 ok, 1 error, 2 findings at/above --fail-on.
+
+Source (free and open source): https://github.com/edragon12/snuglai-scan
+Done-for-you AI Risk Audit for teams and businesses: https://snuglai.com/ai-risk-audit.html
+`)
 	}
-	if err := fs.Parse(os.Args[1:]); err != nil {
+	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
@@ -65,6 +115,21 @@ Flags:
 		fmt.Printf("snuglai-scan %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
 		return 0
 	}
+	if extra.forceBaseline != "" && *baseline == "" {
+		*baseline = extra.forceBaseline
+	}
+	if extra.loadNotifyEnv {
+		if h, err := os.UserHomeDir(); err == nil {
+			_ = schedule.LoadNotifyEnv(h)
+		}
+	}
+	nopt, err := notify.Resolve(ncli.slackSet, ncli.webhookSet, ncli.email, ncli.slackURL, ncli.webhookURL, ncli.emailTo, os.Getenv)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: %v\n", err)
+		return 1
+	}
+	nopt.OnChange = ncli.onChange
+
 	var baselineRep *model.Report
 	if *baseline != "" {
 		b, err := report.LoadBaseline(*baseline)
@@ -144,10 +209,25 @@ Flags:
 			return 1
 		}
 	}
+	if extra.afterJSON != nil {
+		extra.afterJSON(jsonPath)
+	}
 	if !*quiet {
 		fi, _ := os.Stdout.Stat()
 		tty := fi != nil && fi.Mode()&os.ModeCharDevice != 0 && os.Getenv("NO_COLOR") == "" && !*noColor
 		report.Text(os.Stdout, rep, tty, htmlPath, jsonPath)
+	}
+	if nopt.Enabled() {
+		if err := notify.Send(rep, nopt, htmlPath); err != nil {
+			if notify.Skipped(err) {
+				if !*quiet {
+					fmt.Fprintln(os.Stderr, "snuglai-scan: "+err.Error())
+				}
+			} else {
+				fmt.Fprintf(os.Stderr, "snuglai-scan: notification: %v\n", err)
+				return 1
+			}
+		}
 	}
 	if threshold >= 0 {
 		for _, f := range rep.Findings {
@@ -157,6 +237,264 @@ Flags:
 		}
 	}
 	return 0
+}
+
+func runSchedule(args []string) int {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+		fmt.Fprintf(os.Stderr, `snuglai-scan schedule - native user-level scheduled scans
+
+Usage:
+  snuglai-scan schedule install --every daily|weekly [--at HH:MM] --out DIR [notify flags]
+  snuglai-scan schedule status
+  snuglai-scan schedule remove
+  snuglai-scan schedule run --out DIR [notify flags]
+
+install uses the OS scheduler (macOS launchd, Linux systemd user timer or crontab, Windows Task Scheduler).
+Scheduled runs pass --baseline pointing at the previous JSON report in --out.
+remove unloads the job and leaves past reports in place.
+`)
+		if len(args) == 0 {
+			return 1
+		}
+		return 0
+	}
+	switch args[0] {
+	case "install":
+		return scheduleInstall(args[1:])
+	case "status":
+		return scheduleStatus()
+	case "remove":
+		return scheduleRemove()
+	case "run":
+		return scheduleRun(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "snuglai-scan schedule: unknown action %q\n", args[0])
+		return 1
+	}
+}
+
+func scheduleInstall(args []string) int {
+	args, ncli := extractNotifyArgs(args)
+	fs := flag.NewFlagSet("snuglai-scan schedule install", flag.ContinueOnError)
+	every := fs.String("every", "daily", "daily or weekly")
+	at := fs.String("at", "09:00", "local time HH:MM (24-hour)")
+	out := fs.String("out", "", "directory for scheduled reports (required)")
+	emailTo := fs.String("email-to", ncli.emailTo, "recipient when --notify-email is set")
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 1
+	}
+	if ncli.emailTo == "" {
+		ncli.emailTo = *emailTo
+	}
+	host, err := schedule.DefaultHost()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: %v\n", err)
+		return 1
+	}
+	absOut, err := filepath.Abs(*out)
+	if err != nil {
+		absOut = *out
+	}
+	spec := schedule.Spec{
+		Every: *every, At: *at, Out: absOut, Exe: host.Exe,
+		NotifySlack: ncli.slackSet, NotifyWebhook: ncli.webhookSet,
+		NotifyEmail: ncli.email, EmailTo: ncli.emailTo, NotifyOnChange: ncli.onChange,
+	}
+	if ncli.slackSet && ncli.slackURL != "" {
+		_ = os.Setenv("SNUGLAI_SLACK_WEBHOOK", ncli.slackURL)
+	}
+	if ncli.webhookSet && ncli.webhookURL != "" {
+		_ = os.Setenv("SNUGLAI_WEBHOOK_URL", ncli.webhookURL)
+	}
+	if err := schedule.Install(host, spec); err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: schedule install: %v\n", err)
+		return 1
+	}
+	fmt.Printf("Scheduled %s scan at %s; reports -> %s\n", spec.Every, spec.At, absOut)
+	return 0
+}
+
+func scheduleStatus() int {
+	host, err := schedule.DefaultHost()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: %v\n", err)
+		return 1
+	}
+	st := schedule.Query(host)
+	if !st.Installed {
+		fmt.Println("No snuglai-scan schedule is installed.")
+		return 0
+	}
+	fmt.Printf("Schedule installed (%s)\n", st.Backend)
+	if st.Every != "" {
+		fmt.Printf("Cadence: %s at %s\n", st.Every, st.At)
+	}
+	if st.Command != "" {
+		fmt.Printf("Command: %s\n", st.Command)
+	}
+	if st.Out != "" {
+		fmt.Printf("Output: %s\n", st.Out)
+	}
+	if st.Detail != "" {
+		fmt.Printf("Detail: %s\n", st.Detail)
+	}
+	return 0
+}
+
+func scheduleRemove() int {
+	host, err := schedule.DefaultHost()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: %v\n", err)
+		return 1
+	}
+	if err := schedule.Remove(host); err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: schedule remove: %v\n", err)
+		return 1
+	}
+	fmt.Println("Removed the snuglai-scan schedule. Past reports were left in place.")
+	return 0
+}
+
+func scheduleRun(args []string) int {
+	args, ncli := extractNotifyArgs(args)
+	out := ""
+	var forwarded []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--out" || a == "-out":
+			if i+1 < len(args) {
+				out = args[i+1]
+				i++
+			}
+		case strings.HasPrefix(a, "--out="):
+			out = strings.TrimPrefix(a, "--out=")
+		case a == "-h" || a == "--help":
+			fmt.Fprintln(os.Stderr, "Usage: snuglai-scan schedule run --out DIR [scan flags] [notify flags]")
+			return 0
+		default:
+			forwarded = append(forwarded, a)
+		}
+	}
+	if strings.TrimSpace(out) == "" {
+		fmt.Fprintln(os.Stderr, "snuglai-scan: schedule run requires --out")
+		return 1
+	}
+	absOut, err := filepath.Abs(out)
+	if err != nil {
+		absOut = out
+	}
+	base := schedule.ResolveBaseline(absOut)
+	scanArgs := []string{"--out", absOut}
+	if base != "" {
+		scanArgs = append(scanArgs, "--baseline", base)
+	}
+	scanArgs = append(scanArgs, forwarded...)
+	scanArgs = append(scanArgs, rebuildNotifyArgs(ncli)...)
+	return runScan(scanArgs, scanRunOpts{
+		forceBaseline: base,
+		loadNotifyEnv: true,
+		afterJSON: func(jsonPath string) {
+			if err := schedule.PromoteBaseline(absOut, jsonPath); err != nil {
+				fmt.Fprintf(os.Stderr, "snuglai-scan: updating baseline copy: %v\n", err)
+			}
+		},
+	})
+}
+
+func runCheckUpdate(args []string) int {
+	fs := flag.NewFlagSet("snuglai-scan check-update", flag.ContinueOnError)
+	url := fs.String("url", updatecheck.DefaultURL, "release API URL (override for testing)")
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 1
+	}
+	res, err := updatecheck.Check(version, *url, nil)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: check-update: %v\n", err)
+		return 1
+	}
+	fmt.Print(updatecheck.Format(res))
+	return 0
+}
+
+// extractNotifyArgs pulls optional-value notify flags out of args so
+// --notify-slack and --notify-slack URL both work.
+func extractNotifyArgs(args []string) ([]string, notifyCLI) {
+	var n notifyCLI
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--notify-slack" || a == "-notify-slack":
+			n.slackSet = true
+			if i+1 < len(args) && looksLikeURL(args[i+1]) {
+				n.slackURL = args[i+1]
+				i++
+			}
+		case strings.HasPrefix(a, "--notify-slack="):
+			n.slackSet = true
+			n.slackURL = strings.TrimPrefix(a, "--notify-slack=")
+		case a == "--notify-webhook" || a == "-notify-webhook":
+			n.webhookSet = true
+			if i+1 < len(args) && looksLikeURL(args[i+1]) {
+				n.webhookURL = args[i+1]
+				i++
+			}
+		case strings.HasPrefix(a, "--notify-webhook="):
+			n.webhookSet = true
+			n.webhookURL = strings.TrimPrefix(a, "--notify-webhook=")
+		case a == "--notify-email" || a == "-notify-email":
+			n.email = true
+		case a == "--notify-on-change" || a == "-notify-on-change":
+			n.onChange = true
+		case a == "--email-to" || a == "-email-to":
+			if i+1 < len(args) {
+				n.emailTo = args[i+1]
+				i++
+			}
+		case strings.HasPrefix(a, "--email-to="):
+			n.emailTo = strings.TrimPrefix(a, "--email-to=")
+		default:
+			rest = append(rest, a)
+		}
+	}
+	return rest, n
+}
+
+func rebuildNotifyArgs(n notifyCLI) []string {
+	var args []string
+	if n.slackSet {
+		args = append(args, "--notify-slack")
+		if n.slackURL != "" {
+			args = append(args, n.slackURL)
+		}
+	}
+	if n.webhookSet {
+		args = append(args, "--notify-webhook")
+		if n.webhookURL != "" {
+			args = append(args, n.webhookURL)
+		}
+	}
+	if n.email {
+		args = append(args, "--notify-email")
+	}
+	if n.emailTo != "" {
+		args = append(args, "--email-to", n.emailTo)
+	}
+	if n.onChange {
+		args = append(args, "--notify-on-change")
+	}
+	return args
+}
+
+func looksLikeURL(s string) bool {
+	return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
 }
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
