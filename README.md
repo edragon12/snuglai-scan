@@ -4,9 +4,9 @@
 
 `snuglai-scan` is a single, static, read-only binary that scans the computer it runs on for AI-related security risks and writes a scored report (HTML + JSON). It is built for small companies that use AI tools and coding agents but don't have an enterprise security team.
 
-- **Read-only.** It never installs, changes, or deletes anything. It only writes its own report files.
+- **Read-only scan.** A scan never installs, changes, or deletes anything it inspects. It only writes its own report files. `schedule install` / `schedule remove` write or delete the OS scheduler job you asked for.
 - **No telemetry.** It does not phone home, upload reports, or auto-update.
-- **Local only.** The only network activity is optional `GET` requests to `127.0.0.1` to identify local AI services (disable with `--no-probe`).
+- **Offline by default.** A regular scan is **100% offline**. The only network activity is optional `GET` requests to `127.0.0.1` to identify local AI services (disable with `--no-probe`). Outbound calls happen only if you pass `--notify-*` or run `snuglai-scan check-update`.
 - **Secrets are never printed.** For a leaked key it records only the type, file, line number, vendor prefix, length, and a short hash fingerprint.
 - **No dependencies.** Written in Go with the standard library only.
 
@@ -93,6 +93,64 @@ On macOS, the scan may ask for permission to read protected folders. Allow it fo
 --quiet --no-color --version
 ```
 
+### Scheduled scans
+
+`snuglai-scan` can register a **user-level** job with the operating system's own scheduler. It does not install a background daemon.
+
+```bash
+snuglai-scan schedule install --every daily --at 09:00 --out ~/snuglai-report
+snuglai-scan schedule status
+snuglai-scan schedule remove
+```
+
+| OS | What gets installed |
+| --- | --- |
+| macOS | `~/Library/LaunchAgents/com.snuglai.scan.plist` |
+| Linux | `~/.config/systemd/user/snuglai-scan.{service,timer}`, or a user crontab block if `systemctl --user` is unavailable |
+| Windows | Task Scheduler task `SnuglaiScan` |
+
+`--every` is `daily` or `weekly`. `--at` defaults to `09:00`. Each scheduled run writes a new timestamped report and compares it with the previous JSON in that folder (`snuglai-baseline.json`), so you can see new and fixed findings over time. `schedule remove` unloads the job and **does not delete past reports**.
+
+You can pass the same opt-in notification flags to `schedule install`. Webhook URLs and SMTP secrets are stored in `~/.config/snuglai-scan/notify.env` (mode 0600), never on the scheduler command line.
+
+### Opt-in notifications
+
+A default scan never sends a notification and never opens an outbound connection for one. Notifications run only when you pass a `--notify-*` flag:
+
+```bash
+# Slack incoming webhook (or set SNUGLAI_SLACK_WEBHOOK)
+snuglai-scan --out ~/snuglai-report --notify-slack
+
+# Discord / Teams / n8n / custom JSON receiver (or set SNUGLAI_WEBHOOK_URL)
+snuglai-scan --out ~/snuglai-report --notify-webhook https://example.invalid/hook
+
+# Email: SMTP secrets come only from the environment, never from CLI args
+export SNUGLAI_SMTP_HOST=smtp.example.com
+export SNUGLAI_SMTP_PORT=587
+export SNUGLAI_SMTP_USER=scan@example.com
+export SNUGLAI_SMTP_PASS=...          # never pass this as a flag
+export SNUGLAI_SMTP_FROM=scan@example.com
+snuglai-scan --out ~/snuglai-report --notify-email --email-to ops@example.com
+
+# Stay quiet unless something changed since the last report
+snuglai-scan --out ~/snuglai-report --baseline ~/snuglai-report/previous.json \
+  --notify-slack --notify-on-change
+```
+
+The Slack, webhook, and email **summary** includes the hostname, score/grade, severity counts, baseline new/fixed counts, and the top finding titles. It never includes secret values, credentials, evidence snippets, or file contents. Email attaches the HTML report (already redacted). `--notify-on-change` needs `--baseline`; it skips the send when there are 0 new findings and the score did not decrease.
+
+### How to hear about updates
+
+Scans never check for updates. To learn that a new version exists:
+
+1. Run `snuglai-scan check-update` when you want to know. It asks GitHub Releases whether a newer version exists and prints upgrade instructions (`brew upgrade snuglai-scan` and the [GitHub Releases](https://github.com/edragon12/snuglai-scan/releases) URL).
+2. Watch [GitHub Releases](https://github.com/edragon12/snuglai-scan/releases) or read [CHANGELOG.md](CHANGELOG.md).
+3. If you installed with Homebrew: `brew upgrade snuglai-scan`.
+
+```bash
+snuglai-scan check-update
+```
+
 Exit codes: `0` ok, `1` error, `2` findings at or above `--fail-on`.
 
 ## Sample output
@@ -100,7 +158,7 @@ Exit codes: `0` ok, `1` error, `2` findings at or above `--fail-on`.
 Terminal summary from a demo machine with planted issues (shortened):
 
 ```
-Snuglai AI Risk Audit  (snuglai-scan v0.2.10)
+Snuglai AI Risk Audit  (snuglai-scan v0.3.0)
 Client: Example Co
 
 AI risk score: 0/100 (grade F)
@@ -127,8 +185,8 @@ Learn more about the [Snuglai AI Risk Audit](https://snuglai.com/ai-risk-audit.h
 | Guarantee | Detail |
 | --- | --- |
 | Read-only | Does not modify files, settings, services, or installed software |
-| No telemetry | No analytics, no uploads, no update checks |
-| Local network only | Optional `GET` requests to `127.0.0.1` only; never contacts other hosts |
+| No telemetry | No analytics, no uploads, no automatic update checks |
+| Offline by default | A regular scan makes optional `GET` requests to `127.0.0.1` only. `--notify-*` and `check-update` are the only features that contact other hosts, and only when you opt in |
 | Secret redaction | Secret values are never printed or written to reports |
 | Confidential reports | Reports include hostname, username, file paths, and local network details. Share them only with the computer's owner |
 
@@ -142,10 +200,11 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
 
-## What's new in 0.2.10
+## What's new in 0.3.0
 
-- Every HTML report ends with a short note that it was generated by `snuglai-scan`, the free and open-source local AI risk scanner, with a link to the [Snuglai AI Risk Audit](https://snuglai.com/ai-risk-audit.html) for teams and businesses that want a done-for-you audit or remediation help.
-- `snuglai-scan --help` now links to the source repository and the AI Risk Audit page.
+- Native scheduled scans (`schedule install|status|remove`) using launchd, systemd/cron, or Task Scheduler, with automatic baseline comparison.
+- Opt-in Slack, webhook, and email notifications. A default scan stays 100% offline.
+- Opt-in `check-update` so you can see whether a newer release is available. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 

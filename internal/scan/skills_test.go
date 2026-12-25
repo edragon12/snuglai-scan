@@ -113,7 +113,7 @@ func TestAgentInventory(t *testing.T) {
 		t.Errorf("managed policy asset: %+v", a)
 	}
 	// JSON stays schema 1, the new field is additive, and it renders in HTML and text
-	if r.Schema != "snuglai-scan/1" || r.Version != "0.2.10" {
+	if r.Schema != "snuglai-scan/1" || r.Version != "0.3.0" {
 		t.Errorf("schema/version: %s %s", r.Schema, r.Version)
 	}
 	jb, _ := report.JSON(r)

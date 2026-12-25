@@ -2,7 +2,7 @@
 # Build static, cgo-free binaries for every target into dist/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${VERSION:-0.2.10}"
+VERSION="${VERSION:-0.3.0}"
 rm -rf dist && mkdir -p dist
 export CGO_ENABLED=0
 for t in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; do
