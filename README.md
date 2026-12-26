@@ -12,8 +12,9 @@
 
 ## What it checks
 
-- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Copilot/Continue/Cline, browser AI extensions, and more)
+- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Copilot/Continue/Cline, browser AI extensions, and more)
 - **Local AI services** that are listening, and whether they are reachable beyond localhost
+- **Origin: null CORS reflection** on already-discovered local AI HTTP services (loopback GET only; `--no-probe` disables it)
 - **Known-vulnerable versions** of local AI tools, using a curated advisory table (`internal/scan/vulns.json`)
 - **AI API keys and cloud credentials in plaintext** (dotfiles, shell history, `.env` files, AI-tool transcripts, AWS/GCP/GitHub credentials)
 - **Risky MCP server configurations** and tool descriptions (tool poisoning, sensitive-file references)
@@ -89,6 +90,15 @@ xdg-open ~/snuglai-report/*.html    # Linux
 
 On macOS, the scan may ask for permission to read protected folders. Allow it for a complete scan, or deny it and those paths are listed as unreadable in the report.
 
+### Stay updated
+
+New AI CVE checks ship in GitHub Releases. To get notified:
+
+- On GitHub, click **Watch → Custom → Releases** for [edragon12/snuglai-scan](https://github.com/edragon12/snuglai-scan), or subscribe to the Atom feed [`https://github.com/edragon12/snuglai-scan/releases.atom`](https://github.com/edragon12/snuglai-scan/releases.atom).
+- Upgrade with `brew upgrade snuglai-scan`, or run `snuglai-scan check-update` to see whether a newer release exists.
+
+A default scan never checks for updates. Scheduled scans can opt in with `schedule install --check-update`.
+
 ### Useful flags
 
 ```
@@ -126,6 +136,8 @@ snuglai-scan schedule remove
 
 You can pass the same opt-in notification flags to `schedule install`. Webhook URLs and SMTP secrets are stored in `~/.config/snuglai-scan/notify.env` (mode 0600), never on the scheduler command line.
 
+`schedule install --check-update` is also opt-in (default off). When enabled, each scheduled run asks GitHub Releases whether a newer version exists. Network errors are ignored so a failed check never breaks the scan. If an update is available, the CLI log and any Slack/webhook/email notification include a line such as `Update available: vX.Y.Z (current: vA.B.C) — run brew upgrade snuglai-scan or see Releases`. An available update alone does **not** trigger `--notify-on-change`; that gate still looks only at new findings and score changes. When a notification is sent, the update notice is included.
+
 ### Opt-in notifications
 
 A default scan never sends a notification and never opens an outbound connection for one. Notifications run only when you pass a `--notify-*` flag:
@@ -150,15 +162,16 @@ snuglai-scan --out ~/snuglai-report --baseline ~/snuglai-report/previous.json \
   --notify-slack --notify-on-change
 ```
 
-The Slack, webhook, and email **summary** includes the hostname, score/grade, severity counts, baseline new/fixed counts, and the top finding titles. It never includes secret values, credentials, evidence snippets, or file contents. Email attaches the HTML report (already redacted). `--notify-on-change` needs `--baseline`; it skips the send when there are 0 new findings and the score did not decrease.
+The Slack, webhook, and email **summary** includes the hostname, score/grade, severity counts, baseline new/fixed counts, and the top finding titles. When a scheduled run used `--check-update` and a newer release exists, the summary also includes the update notice. It never includes secret values, credentials, evidence snippets, or file contents. Email attaches the HTML report (already redacted). `--notify-on-change` needs `--baseline`; it skips the send when there are 0 new findings and the score did not decrease. An available update does not override that skip.
 
 ### How to hear about updates
 
-Scans never check for updates. To learn that a new version exists:
+A default scan never checks for updates. To learn that a new version exists:
 
-1. Run `snuglai-scan check-update` when you want to know. It asks GitHub Releases whether a newer version exists and prints upgrade instructions (`brew upgrade snuglai-scan` and the [GitHub Releases](https://github.com/edragon12/snuglai-scan/releases) URL).
-2. Watch [GitHub Releases](https://github.com/edragon12/snuglai-scan/releases) or read [CHANGELOG.md](CHANGELOG.md).
-3. If you installed with Homebrew: `brew upgrade snuglai-scan`.
+1. Watch GitHub Releases (**Watch → Custom → Releases**) or subscribe to [`https://github.com/edragon12/snuglai-scan/releases.atom`](https://github.com/edragon12/snuglai-scan/releases.atom).
+2. Run `snuglai-scan check-update` when you want to know. It asks GitHub Releases whether a newer version exists and prints upgrade instructions (`brew upgrade snuglai-scan` and the [GitHub Releases](https://github.com/edragon12/snuglai-scan/releases) URL).
+3. Optionally install scheduled scans with `--check-update` so a newer release is mentioned in the scheduled log and in any notification that is sent.
+4. If you installed with Homebrew: `brew upgrade snuglai-scan`.
 
 ```bash
 snuglai-scan check-update
@@ -212,6 +225,11 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 ## Need a fleet-wide audit?
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
+
+## What's new
+
+- Known-vulnerability checks for Magnitude CLI (`CVE-2026-160023`), ai-jail (`CVE-2026-160020`), and llm-d-router (`CVE-2026-160128`).
+- Loopback `Origin: null` CORS reflection check on local AI HTTP services already found by the scan. See [CHANGELOG.md](CHANGELOG.md).
 
 ## What's new in 0.3.0
 

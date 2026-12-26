@@ -39,18 +39,20 @@ type Spec struct {
 	NotifyEmail    bool
 	EmailTo        string
 	NotifyOnChange bool
+	CheckUpdate    bool // opt-in GitHub Releases check on scheduled runs
 	Hour           int
 	Minute         int
 }
 
 // Meta is persisted so status can report cadence, command, and output path.
 type Meta struct {
-	Every     string `json:"every"`
-	At        string `json:"at"`
-	Out       string `json:"out"`
-	Command   string `json:"command"`
-	Backend   string `json:"backend"`
-	Installed string `json:"installed_at"`
+	Every       string `json:"every"`
+	At          string `json:"at"`
+	Out         string `json:"out"`
+	Command     string `json:"command"`
+	Backend     string `json:"backend"`
+	Installed   string `json:"installed_at"`
+	CheckUpdate bool   `json:"check_update,omitempty"`
 }
 
 var atRE = regexp.MustCompile(`^([01]?\d|2[0-3]):([0-5]\d)$`)
@@ -114,6 +116,9 @@ func Command(s Spec) []string {
 	}
 	if s.NotifyOnChange {
 		args = append(args, "--notify-on-change")
+	}
+	if s.CheckUpdate {
+		args = append(args, "--check-update")
 	}
 	return args
 }

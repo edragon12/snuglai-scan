@@ -295,10 +295,15 @@ func TestNoProbeNoNetwork(t *testing.T) {
 	called := false
 	dir := t.TempDir()
 	p, _ := fixture.Build(dir, "linux")
+	corsCalled := false
 	r := Run(Config{Home: p.Home, SysRoot: p.SysRoot, OS: "linux", Probe: false, Env: func(string) string { return "" },
-		Prober: func(int, []string) ProbeResult { called = true; return ProbeResult{} }})
+		Prober:    func(int, []string) ProbeResult { called = true; return ProbeResult{} },
+		CORSProbe: func(int) CORSNullResult { corsCalled = true; return CORSNullResult{} }})
 	if called {
 		t.Fatal("prober called with Probe=false")
+	}
+	if corsCalled {
+		t.Fatal("Origin: null CORS probe called with Probe=false")
 	}
 	// without probe, ambiguous ports are only "possible"
 	has(t, r, "service.open-webui", "may be Open WebUI", model.Low)

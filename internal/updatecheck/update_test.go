@@ -30,6 +30,12 @@ func TestCheckUpdateAvailableAndCurrent(t *testing.T) {
 			t.Errorf("output missing %q\n%s", want, out)
 		}
 	}
+	notice := Notice(got)
+	for _, want := range []string{"Update available: v0.3.0 (current: v0.2.10)", BrewUpgrade, "Releases"} {
+		if !strings.Contains(notice, want) {
+			t.Errorf("notice missing %q: %s", want, notice)
+		}
+	}
 
 	got, err = Check("0.3.0", srv.URL, srv.Client())
 	if err != nil {
@@ -37,6 +43,9 @@ func TestCheckUpdateAvailableAndCurrent(t *testing.T) {
 	}
 	if got.UpdateAvail {
 		t.Fatal("same version should be up to date")
+	}
+	if Notice(got) != "" {
+		t.Fatal("up-to-date result should have an empty notice")
 	}
 	if !strings.Contains(Format(got), "up to date") {
 		t.Fatal(Format(got))

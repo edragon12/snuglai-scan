@@ -98,6 +98,13 @@ func (s *Scanner) remediationFor(f *model.Finding) []string {
 			"Update the tool that loads models (Ollama, LM Studio, llama.cpp, Jan, GPT4All) so known loader bugs are fixed.",
 			"Run snuglai-scan again to confirm.",
 		}
+	case r == "service.origin-null-cors":
+		return []string{
+			"Confirm the finding with a loopback-only check: `curl -s -D - -o /dev/null -H \"Origin: null\" http://127.0.0.1:<port>/health` and look for `Access-Control-Allow-Origin: null`.",
+			"Upgrade the local AI service to a release that rejects Origin: null and file:// (Magnitude CLI 0.1.4 or later).",
+			"Keep the service bound to 127.0.0.1 and stop it when you are not using it.",
+			"Until it is upgraded, avoid untrusted websites: a sandboxed iframe can send Origin: null and read the local service.",
+		}
 	case strings.HasPrefix(r, "service."):
 		return s.fixService(f)
 	case r == "docker.floating-tag":
@@ -596,6 +603,27 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 			"Docker: pull the `langflowai/langflow` image at version " + fixed + " or newer and recreate the container.",
 			"Until the upgrade is done keep Langflow on `127.0.0.1` (`LANGFLOW_HOST=127.0.0.1`).",
 			"Check the result: `langflow --version` should show " + fixed + " or newer.",
+		}
+	case strings.HasPrefix(id, "MAGNITUDE"):
+		up = []string{
+			"Upgrade the Magnitude CLI to " + fixed + " or later: `magnitude update install`, or reinstall from https://magnitude.dev/download.",
+			"If you installed the npm package: `npm install -g @magnitudedev/cli@" + fixed + "` (the public npm line stopped at 0.0.15; prefer the official installer for " + fixed + "+).",
+			"Restart the local service (`magnitude serve`) and confirm `magnitude --version` prints " + fixed + " or newer.",
+			"Until the upgrade is done, stop the local service and avoid untrusted websites; a sandboxed page can otherwise reach `/health` and `/rpc`.",
+		}
+	case strings.HasPrefix(id, "AIJAIL"):
+		up = []string{
+			"Upgrade ai-jail to " + fixed + " or later: `brew upgrade ai-jail`, `cargo install --locked ai-jail`, or install the current GitHub release / `.deb`.",
+			"Check the result: `ai-jail --version` should print " + fixed + " or newer.",
+			"Until the upgrade is done, do not rely on `--protect-git-metadata` for untrusted projects.",
+			"After any jailed session on an affected version, inspect `.git/hooks`, `.git/config`, `.git/commondir`, and worktree `.git` files before running git on the host.",
+		}
+	case strings.HasPrefix(id, "LLMDROUTER"):
+		up = []string{
+			"Pull a pinned `ghcr.io/llm-d/llm-d-router-disagg-sidecar` image newer than v1.1.0 (first release after the last affected 1.1.0) and recreate the pods.",
+			"Also upgrade the matching llm-d-router endpoint-picker / coordinator images if they share the same release line.",
+			"Until the upgrade is done, keep pd-sidecar off untrusted networks and limit who can send inference requests with `prompt_logprobs`.",
+			"Check the result: the running image tag should be newer than 1.1.0.",
 		}
 	default:
 		up = []string{"Upgrade to " + fixed + " or later using the vendor's instructions: " + f.Fix}

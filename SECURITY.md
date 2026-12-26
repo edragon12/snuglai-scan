@@ -33,9 +33,9 @@ Only the latest release receives security fixes.
 
 `snuglai-scan` is designed to be safe to run on a computer you own or are authorized to assess:
 
-- **No telemetry.** The scanner does not phone home, does not send reports anywhere, and has no analytics or auto-update. `snuglai-scan check-update` contacts GitHub Releases only when you run that command.
+- **No telemetry.** The scanner does not phone home, does not send reports anywhere, and has no analytics or auto-update. `snuglai-scan check-update` contacts GitHub Releases only when you run that command. Scheduled scans contact GitHub Releases only when installed with the opt-in `--check-update` flag.
 - **Read-only scan.** A scan does not install, modify, or delete files it inspects, change settings, or start or stop services. It only writes its own report files to the output directory. `schedule install` and `schedule remove` write or remove the OS scheduler job you requested.
-- **Offline by default.** A regular scan's only network activity is optional `GET` requests to `127.0.0.1` to identify local AI services. These can be disabled with `--no-probe`. The scan never contacts other hosts and does not scan the network. Outbound notification or update-check traffic happens only when you pass `--notify-*` or run `check-update`. Notification payloads never include secret values, credentials, or file contents.
+- **Offline by default.** A regular scan's only network activity is optional `GET` requests to `127.0.0.1` to identify local AI services. These can be disabled with `--no-probe`. The scan never contacts other hosts and does not scan the network. Outbound notification or update-check traffic happens only when you pass `--notify-*`, run `check-update`, or install a schedule with `--check-update`. Notification payloads never include secret values, credentials, or file contents.
 - **Secrets are never printed or stored.** When a key is found, the report records only its type, file, line number, vendor prefix, length, and a short one-way hash fingerprint.
 - **Reports are confidential.** A report contains the hostname, username, file paths, and a passive view of the local network. Share reports only with the owner of the computer.
 

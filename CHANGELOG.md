@@ -2,6 +2,16 @@
 
 All notable changes to `snuglai-scan` are documented here.
 
+## Unreleased
+
+### Added
+
+- Vulnerability-table entries and version checks for Magnitude CLI `< 0.1.4` (`CVE-2026-160023`), ai-jail `>= 3.8.0` and `< 3.10.2` (`CVE-2026-160020`), and llm-d-router `>= 0.4.0` and `<= 1.1.0` (`CVE-2026-160128`).
+- Detection of those CLIs from install paths, npm/cargo/Homebrew metadata, container image tags, and (for Magnitude) a loopback `/health` probe.
+- A non-destructive `Origin: null` CORS reflection check (`service.origin-null-cors`) against local AI HTTP services already discovered on this machine. The probe is a loopback GET, treats `Access-Control-Allow-Origin: *` as a different policy, and is skipped by `--no-probe`.
+- Opt-in `schedule install --check-update` / `schedule run --check-update`. Default scheduled scans stay offline. When enabled, a failed GitHub Releases check never fails the scan; if a newer release exists, the log and any notification include an update notice. `--notify-on-change` still keys off findings and score only.
+- The release workflow skips `gh release create` when `v${VERSION}` already exists, so pushing a tag for a manually published signed release does not fail the job.
+
 ## 0.3.0
 
 ### Added

@@ -65,6 +65,49 @@ func TestCommandOmitsSecrets(t *testing.T) {
 			t.Errorf("command leaked %q: %s", leak, cmd)
 		}
 	}
+	if strings.Contains(cmd, "--check-update") {
+		t.Errorf("default command must stay offline: %s", cmd)
+	}
+}
+
+func TestCommandCheckUpdateOptIn(t *testing.T) {
+	s, err := Normalize(Spec{
+		Every: "daily", At: "09:00", Out: "/reports", Exe: "/opt/snuglai-scan",
+		CheckUpdate: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := strings.Join(Command(s), " ")
+	if !strings.Contains(cmd, "--check-update") {
+		t.Fatalf("opt-in command missing --check-update: %s", cmd)
+	}
+}
+
+func TestMetaCheckUpdateRoundTrip(t *testing.T) {
+	home := t.TempDir()
+	in := Meta{Every: "daily", At: "09:00", Out: filepath.Join(home, "out"), Command: "snuglai-scan schedule run --out out --check-update", Backend: "systemd", CheckUpdate: true}
+	if err := WriteMeta(home, in); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadMeta(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.CheckUpdate || got.Command != in.Command {
+		t.Fatalf("meta round-trip: %+v", got)
+	}
+	off := Meta{Every: "daily", At: "09:00", Out: in.Out, Command: "snuglai-scan schedule run --out out", Backend: "systemd"}
+	if err := WriteMeta(home, off); err != nil {
+		t.Fatal(err)
+	}
+	got, err = ReadMeta(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CheckUpdate {
+		t.Fatal("default meta must leave check_update false")
+	}
 }
 
 func TestDarwinPlistDailyAndWeekly(t *testing.T) {
@@ -100,6 +143,14 @@ func TestLinuxSystemdAndCrontab(t *testing.T) {
 	if !strings.Contains(svc, "ExecStart=/usr/local/bin/snuglai-scan schedule run --out /tmp/snuglai-out") {
 		t.Errorf("service ExecStart: %s", svc)
 	}
+	if strings.Contains(svc, "--check-update") {
+		t.Errorf("default service must not check for updates: %s", svc)
+	}
+	s.CheckUpdate = true
+	if !strings.Contains(RenderLinuxService(s), "--check-update") {
+		t.Errorf("opt-in service missing --check-update: %s", RenderLinuxService(s))
+	}
+	s.CheckUpdate = false
 	if !strings.Contains(timer, "OnCalendar=*-*-* 09:00:00") {
 		t.Errorf("daily timer: %s", timer)
 	}
@@ -205,9 +256,17 @@ func TestInstallStatusRemoveWithFakeHost(t *testing.T) {
 			return "", nil
 		},
 	}
-	spec := Spec{Every: "daily", At: "09:00", Out: out}
+	spec := Spec{Every: "daily", At: "09:00", Out: out, CheckUpdate: true}
 	if err := Install(h, spec); err != nil {
 		t.Fatal(err)
+	}
+	meta, err := ReadMeta(home)
+	if err != nil || !meta.CheckUpdate || !strings.Contains(meta.Command, "--check-update") {
+		t.Fatalf("installed meta should persist --check-update: %+v %v", meta, err)
+	}
+	svc, err := os.ReadFile(LinuxServicePath(home))
+	if err != nil || !strings.Contains(string(svc), "--check-update") {
+		t.Fatalf("systemd unit missing --check-update: %s %v", svc, err)
 	}
 	if _, err := os.Stat(LinuxTimerPath(home)); err != nil {
 		t.Fatal("timer not written")

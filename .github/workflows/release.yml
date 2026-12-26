@@ -156,6 +156,10 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euo pipefail
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "Release v${VERSION} already exists (e.g. signed release published manually); skipping creation."
+            exit 0
+          fi
           gh release create "v${VERSION}" release/* \
             --title "snuglai-scan v${VERSION}" \
             --generate-notes \

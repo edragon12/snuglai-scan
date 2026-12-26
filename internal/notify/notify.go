@@ -17,13 +17,14 @@ const topN = 5
 
 // Options are the CLI notification flags after URL/env resolution.
 type Options struct {
-	SlackURL   string
-	WebhookURL string
-	EmailTo    string
-	OnChange   bool
-	Slack      bool
-	Webhook    bool
-	Email      bool
+	SlackURL     string
+	WebhookURL   string
+	EmailTo      string
+	OnChange     bool
+	Slack        bool
+	Webhook      bool
+	Email        bool
+	UpdateNotice string // optional; included in payloads when a scheduled --check-update found a newer release
 }
 
 func (o Options) Enabled() bool {
@@ -32,16 +33,17 @@ func (o Options) Enabled() bool {
 
 // Summary is the safe, secret-free view of a report used by every channel.
 type Summary struct {
-	Tool        string           `json:"tool"`
-	Version     string           `json:"version"`
-	Host        string           `json:"host"`
-	Score       int              `json:"score"`
-	Grade       string           `json:"grade"`
-	Counts      map[string]int   `json:"counts"`
-	Baseline    *BaselineSummary `json:"baseline_diff,omitempty"`
-	TopFindings []FindingTitle   `json:"top_findings"`
-	Text        string           `json:"text"`
-	Content     string           `json:"content"` // Discord-compatible alias of Text
+	Tool         string           `json:"tool"`
+	Version      string           `json:"version"`
+	Host         string           `json:"host"`
+	Score        int              `json:"score"`
+	Grade        string           `json:"grade"`
+	Counts       map[string]int   `json:"counts"`
+	Baseline     *BaselineSummary `json:"baseline_diff,omitempty"`
+	TopFindings  []FindingTitle   `json:"top_findings"`
+	UpdateNotice string           `json:"update_notice,omitempty"`
+	Text         string           `json:"text"`
+	Content      string           `json:"content"` // Discord-compatible alias of Text
 }
 
 type BaselineSummary struct {
@@ -61,13 +63,19 @@ type FindingTitle struct {
 // BuildSummary constructs a notification payload from a finished report.
 // Finding evidence, paths, remediation, inventory, and network details are omitted.
 func BuildSummary(r *model.Report) Summary {
+	return BuildSummaryNotice(r, "")
+}
+
+// BuildSummaryNotice is BuildSummary plus an optional update-available line.
+func BuildSummaryNotice(r *model.Report, updateNotice string) Summary {
 	s := Summary{
-		Tool:    "snuglai-scan",
-		Version: r.Version,
-		Host:    r.Host.Hostname,
-		Score:   r.Score,
-		Grade:   r.Grade,
-		Counts:  r.Counts,
+		Tool:         "snuglai-scan",
+		Version:      r.Version,
+		Host:         r.Host.Hostname,
+		Score:        r.Score,
+		Grade:        r.Grade,
+		Counts:       r.Counts,
+		UpdateNotice: strings.TrimSpace(updateNotice),
 	}
 	if s.Counts == nil {
 		s.Counts = map[string]int{}
@@ -114,6 +122,10 @@ func formatText(s Summary) string {
 		for _, f := range s.TopFindings {
 			fmt.Fprintf(&b, "- [%s] %s\n", strings.ToUpper(f.Severity), f.Title)
 		}
+	}
+	if s.UpdateNotice != "" {
+		b.WriteString(s.UpdateNotice)
+		b.WriteByte('\n')
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -180,7 +192,7 @@ func Send(r *model.Report, o Options, htmlPath string) error {
 	if !ShouldSend(r, o.OnChange) {
 		return errSkipped
 	}
-	sum := BuildSummary(r)
+	sum := BuildSummaryNotice(r, o.UpdateNotice)
 	var errs []string
 	if o.Slack {
 		if err := PostSlack(o.SlackURL, sum); err != nil {

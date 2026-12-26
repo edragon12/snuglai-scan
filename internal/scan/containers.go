@@ -39,6 +39,7 @@ var imageDefs = []imageDef{
 	{regexp.MustCompile(`(^|/)dify`), "", "Dify", ""},
 	{regexp.MustCompile(`privategpt`), "", "PrivateGPT", ""},
 	{regexp.MustCompile(`nextchat|chatgpt-next-web`), "", "NextChat", ""},
+	{regexp.MustCompile(`llm-d-router|llm-d/llm-d-router`), "llm-d-router", "llm-d-router", "llm-d-router"},
 }
 
 // splitImage splits "ghcr.io/org/name:tag@sha256:..." into repo, tag, digest.

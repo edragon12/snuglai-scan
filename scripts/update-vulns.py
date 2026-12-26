@@ -41,11 +41,14 @@ PRODUCTS = {
     "ollama": ([("github.com/ollama/ollama", "Go")], "Ollama", "OLLAMA"),
     "mcp-typescript-sdk": ([("@modelcontextprotocol/sdk", "npm")], "MCP TypeScript SDK", "MCPSDK"),
     "mcp-python-sdk": ([("mcp", "PyPI")], "MCP Python SDK", "MCPPY"),
+    "magnitude": ([("@magnitudedev/cli", "npm")], "Magnitude CLI", "MAGNITUDE"),
+    "ai-jail": ([("ai-jail", "crates.io")], "ai-jail", "AIJAIL"),
+    "llm-d-router": ([("github.com/llm-d/llm-d-router", "Go")], "llm-d-router", "LLMDROUTER"),
 }
 
 SEV = {"CRITICAL": "critical", "HIGH": "high", "MODERATE": "medium", "MEDIUM": "medium", "LOW": "low"}
 
-FIELDS = ["id", "product", "display", "cve", "fixed_in", "severity", "exposed_severity",
+FIELDS = ["id", "product", "display", "cve", "introduced_in", "fixed_in", "severity", "exposed_severity",
           "title", "summary", "fix", "source", "verified"]
 
 

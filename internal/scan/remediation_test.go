@@ -124,7 +124,8 @@ func TestRemediationCoversEveryRuleAndPlatform(t *testing.T) {
 	rules := []string{"secret.openai", "mcp.plaintext-secret", "hygiene.ollama-host", "hygiene.ollama-origins", "hygiene.ollama-models-writable",
 		"hygiene.ollama-third-party-registry", "service.ollama", "service.open-webui", "service.langflow", "service.comfyui", "service.lm-studio",
 		"service.litellm", "service.vllm", "service.jan", "service.gradio", "docker.floating-tag", "docker.ai-image", "vuln.OLLAMA-001",
-		"vuln.OPENWEBUI-001", "vuln.OPENWEBUI-002", "vuln.LITELLM-001", "vuln.LANGFLOW-001", "vuln.NEW-001", "browser-ext.ai", "mcp.world-writable", "mcp.unpinned", "mcp.tool-poisoning",
+		"vuln.OPENWEBUI-001", "vuln.OPENWEBUI-002", "vuln.LITELLM-001", "vuln.LANGFLOW-001", "vuln.MAGNITUDE-001", "vuln.AIJAIL-001", "vuln.LLMDROUTER-001", "vuln.NEW-001", "browser-ext.ai", "mcp.world-writable", "mcp.unpinned", "mcp.tool-poisoning",
+		"service.origin-null-cors", "service.magnitude", "service.llm-d-router",
 		"mcp.shell-access", "mcp.filesystem-root", "mcp.container-privileged", "mcp.http-remote", "mcp.inventory", "rules.injection", "app.ollama", "editor-ext"}
 	for _, goos := range []string{"linux", "darwin", "windows"} {
 		s := &Scanner{cfg: Config{OS: goos}}

@@ -39,6 +39,8 @@ func run() int {
 type scanRunOpts struct {
 	forceBaseline string
 	loadNotifyEnv bool
+	checkUpdate   bool
+	updateURL     string // optional override for tests
 	afterJSON     func(jsonPath string)
 }
 
@@ -217,6 +219,13 @@ Done-for-you AI Risk Audit for teams and businesses: https://snuglai.com/ai-risk
 		tty := fi != nil && fi.Mode()&os.ModeCharDevice != 0 && os.Getenv("NO_COLOR") == "" && !*noColor
 		report.Text(os.Stdout, rep, tty, htmlPath, jsonPath)
 	}
+	if extra.checkUpdate {
+		notice := scheduledUpdateNotice(version, extra.updateURL)
+		if notice != "" {
+			fmt.Println(notice)
+			nopt.UpdateNotice = notice
+		}
+	}
 	if nopt.Enabled() {
 		if err := notify.Send(rep, nopt, htmlPath); err != nil {
 			if notify.Skipped(err) {
@@ -244,13 +253,15 @@ func runSchedule(args []string) int {
 		fmt.Fprintf(os.Stderr, `snuglai-scan schedule - native user-level scheduled scans
 
 Usage:
-  snuglai-scan schedule install --every daily|weekly [--at HH:MM] --out DIR [notify flags]
+  snuglai-scan schedule install --every daily|weekly [--at HH:MM] --out DIR [notify flags] [--check-update]
   snuglai-scan schedule status
   snuglai-scan schedule remove
-  snuglai-scan schedule run --out DIR [notify flags]
+  snuglai-scan schedule run --out DIR [notify flags] [--check-update]
 
 install uses the OS scheduler (macOS launchd, Linux systemd user timer or crontab, Windows Task Scheduler).
 Scheduled runs pass --baseline pointing at the previous JSON report in --out.
+--check-update is opt-in: a scheduled run then asks GitHub Releases whether a newer version exists.
+A failed update check never fails the scan. --notify-on-change still keys off findings and score only.
 remove unloads the job and leaves past reports in place.
 `)
 		if len(args) == 0 {
@@ -280,6 +291,7 @@ func scheduleInstall(args []string) int {
 	at := fs.String("at", "09:00", "local time HH:MM (24-hour)")
 	out := fs.String("out", "", "directory for scheduled reports (required)")
 	emailTo := fs.String("email-to", ncli.emailTo, "recipient when --notify-email is set")
+	checkUpdate := fs.Bool("check-update", false, "opt-in: scheduled runs check GitHub Releases for a newer version (default off; scans stay offline)")
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
@@ -302,6 +314,7 @@ func scheduleInstall(args []string) int {
 		Every: *every, At: *at, Out: absOut, Exe: host.Exe,
 		NotifySlack: ncli.slackSet, NotifyWebhook: ncli.webhookSet,
 		NotifyEmail: ncli.email, EmailTo: ncli.emailTo, NotifyOnChange: ncli.onChange,
+		CheckUpdate: *checkUpdate,
 	}
 	if ncli.slackSet && ncli.slackURL != "" {
 		_ = os.Setenv("SNUGLAI_SLACK_WEBHOOK", ncli.slackURL)
@@ -361,6 +374,7 @@ func scheduleRemove() int {
 func scheduleRun(args []string) int {
 	args, ncli := extractNotifyArgs(args)
 	out := ""
+	checkUpdate := false
 	var forwarded []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -372,8 +386,10 @@ func scheduleRun(args []string) int {
 			}
 		case strings.HasPrefix(a, "--out="):
 			out = strings.TrimPrefix(a, "--out=")
+		case a == "--check-update" || a == "-check-update":
+			checkUpdate = true
 		case a == "-h" || a == "--help":
-			fmt.Fprintln(os.Stderr, "Usage: snuglai-scan schedule run --out DIR [scan flags] [notify flags]")
+			fmt.Fprintln(os.Stderr, "Usage: snuglai-scan schedule run --out DIR [scan flags] [notify flags] [--check-update]")
 			return 0
 		default:
 			forwarded = append(forwarded, a)
@@ -397,12 +413,24 @@ func scheduleRun(args []string) int {
 	return runScan(scanArgs, scanRunOpts{
 		forceBaseline: base,
 		loadNotifyEnv: true,
+		checkUpdate:   checkUpdate,
+		updateURL:     os.Getenv("SNUGLAI_UPDATE_TEST_URL"),
 		afterJSON: func(jsonPath string) {
 			if err := schedule.PromoteBaseline(absOut, jsonPath); err != nil {
 				fmt.Fprintf(os.Stderr, "snuglai-scan: updating baseline copy: %v\n", err)
 			}
 		},
 	})
+}
+
+// scheduledUpdateNotice runs the existing release check and never fails the scan.
+func scheduledUpdateNotice(current, url string) string {
+	res, err := updatecheck.Check(current, url, nil)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: check-update skipped: %v\n", err)
+		return ""
+	}
+	return updatecheck.Notice(res)
 }
 
 func runCheckUpdate(args []string) int {
