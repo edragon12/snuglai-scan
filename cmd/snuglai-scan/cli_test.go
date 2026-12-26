@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strings"
@@ -41,6 +43,26 @@ func TestHelpMentionsOfflineAndCommands(t *testing.T) {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("--help missing %q\n%s", want, out)
 		}
+	}
+}
+
+func TestScheduledUpdateNoticeMocksReleaseCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"v0.3.1","html_url":"https://github.com/edragon12/snuglai-scan/releases/tag/v0.3.1"}`))
+	}))
+	defer srv.Close()
+	got := scheduledUpdateNotice("0.3.0", srv.URL)
+	for _, want := range []string{"Update available: v0.3.1 (current: v0.3.0)", "brew upgrade snuglai-scan", "Releases"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("notice missing %q: %s", want, got)
+		}
+	}
+	if scheduledUpdateNotice("0.3.1", srv.URL) != "" {
+		t.Fatal("current version should not emit an update notice")
+	}
+	if scheduledUpdateNotice("0.3.0", "http://127.0.0.1:1/") != "" {
+		t.Fatal("network errors must be ignored")
 	}
 }
 

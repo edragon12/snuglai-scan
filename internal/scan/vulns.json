@@ -1,6 +1,6 @@
 {
   "_note": "Curated advisory list maintained by Snuglai. Entries should be verified against vendor advisories before acting. Edit this file and rebuild to update (go:embed).",
-  "updated": "2026-12-23",
+  "updated": "2026-12-26",
   "entries": [
     {
       "id": "OLLAMA-001",
@@ -84,6 +84,50 @@
       "summary": "A non-admin virtual key that is not assigned to a user (a service-account key, or a key created without a user_id) could read the stored record of any other virtual key that is also not assigned to a user, including keys belonging to other teams. The exposed record includes the key's alias, team, allowed models, budgets, spend and metadata. Raw API keys and key hashes are not returned, and the issue does not allow changing or deleting keys or using another key. Vendor severity: moderate (CVSS 3.1 4.3). The fix was released on several lines: 1.106.12, 1.108.13, 1.109.3 and 1.110.2. This scanner uses one fixed version, 1.110.2, so it can also flag patched releases on the earlier lines (1.106.12 up to 1.108.0, 1.108.13 up to 1.109.0, and 1.109.3 up to 1.110.0); check the version against those line fixes before acting.",
       "fix": "Upgrade LiteLLM to 1.110.2 or later, or to the patched release of your line (1.106.12, 1.108.13 or 1.109.3): pip install -U 'litellm[proxy]', or pull a pinned newer container image, then restart the proxy. Until then, avoid handing out virtual keys that are not assigned to a user.",
       "source": "vendor security advisory GHSA-4xm2-x5g5-wc8q (BerriAI/litellm) and CVE record CVE-2026-145675 (CNA VulnCheck; NVD and OSV list the same ranges), checked 2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "MAGNITUDE-001",
+      "product": "magnitude",
+      "display": "Magnitude CLI",
+      "cve": "CVE-2026-160023",
+      "fixed_in": "0.1.4",
+      "severity": "high",
+      "exposed_severity": "critical",
+      "title": "Magnitude CLI older than 0.1.4: a sandboxed web page can read the local service and run commands (CVE-2026-160023)",
+      "summary": "Before 0.1.4 the Magnitude ACN local service (default 127.0.0.1:10100) accepted CORS origins \"null\" and \"file://\". A malicious page can load its code in a sandboxed iframe, which sends Origin: null, read the instance id from /health, and invoke runBash via /rpc as the local user. Vendor/NVD severity: high (CVSS 3.1 8.8).",
+      "fix": "Upgrade Magnitude CLI to 0.1.4 or later (magnitude update install, or reinstall from magnitude.dev). Until then, stop `magnitude serve` and do not browse untrusted sites while the local service is running. Keep the service bound to 127.0.0.1.",
+      "source": "CVE record CVE-2026-160023, GitHub advisory GHSA-cgjm-wmvv-5p77, VulnCheck advisory, and Aeon write-up; vendor fix in @magnitudedev/cli 0.1.4, checked 2026-12-26",
+      "verified": true
+    },
+    {
+      "id": "AIJAIL-001",
+      "product": "ai-jail",
+      "display": "ai-jail",
+      "cve": "CVE-2026-160020",
+      "introduced_in": "3.8.0",
+      "fixed_in": "3.10.2",
+      "severity": "high",
+      "exposed_severity": "high",
+      "title": "ai-jail 3.8.0 before 3.10.2: --protect-git-metadata leaves git metadata writable (CVE-2026-160020)",
+      "summary": "From 3.8.0 until 3.10.2, --protect-git-metadata made .git/hooks and .git/config read-only but left other git metadata writable. A sandboxed AI agent could write .git/commondir, overwrite a worktree .git pointer, or rename .git, then plant core.fsmonitor settings, aliases, or hooks that run on the host the next time git is used. Vendor severity: high (CVSS 3.1 8.2). The option first appeared in 3.8.0; earlier releases are outside this advisory.",
+      "fix": "Upgrade ai-jail to 3.10.2 or later (`brew upgrade ai-jail`, `cargo install --locked ai-jail`, or install the current GitHub release / .deb). Until then, do not rely on --protect-git-metadata for untrusted projects, and inspect .git/hooks, .git/config, .git/commondir, and worktree .git files after a jailed session.",
+      "source": "vendor advisory GHSA-xhv7-ff72-4jx9 (akitaonrails/ai-jail), GitHub advisory GHSA-wxq3-qxfj-2452, and CVE record CVE-2026-160020, checked 2026-12-26",
+      "verified": true
+    },
+    {
+      "id": "LLMDROUTER-001",
+      "product": "llm-d-router",
+      "display": "llm-d-router",
+      "cve": "CVE-2026-160128",
+      "introduced_in": "0.4.0",
+      "fixed_in": "1.1.1",
+      "severity": "high",
+      "exposed_severity": "high",
+      "title": "llm-d-router 0.4.0 through 1.1.0: unauthenticated prompt_logprobs requests can exhaust pd-sidecar memory (CVE-2026-160128)",
+      "summary": "From 0.4.0 through 1.1.0, pd-sidecar buffered the full prefill response with no size limit. An unauthenticated caller can send a long prompt with prompt_logprobs so bufferedResponseWriter and json.Unmarshal consume gigabytes, OOM-kill the sidecar, and fail routed requests. NVD severity: high (CVSS 3.1 7.5). The last affected release is 1.1.0; this scanner treats 1.1.1 as the first fixed version because the matcher uses a single first-fixed version.",
+      "fix": "Upgrade llm-d-router / pd-sidecar to a release after 1.1.0 (pull a pinned ghcr.io/llm-d/llm-d-router-disagg-sidecar image newer than v1.1.0) and recreate the pods. Until then, keep the sidecar off untrusted networks and restrict who can send inference requests.",
+      "source": "CVE record CVE-2026-160128, GitHub advisory GHSA-vhcg-gfgp-h37f, VulnCheck advisory, and OSV (introduced 0.4.0, last_affected 1.1.0), checked 2026-12-26",
       "verified": true
     }
   ]

@@ -39,6 +39,7 @@ type Config struct {
 	MaxDepth     int
 	Listeners    func() ([]RawListener, error) // injectable; default depends on OS
 	Prober       func(port int, candidates []string) ProbeResult
+	CORSProbe    func(port int) CORSNullResult // injectable Origin: null CORS probe (tests)
 	Now          func() time.Time
 	Version      string
 	Client       string // report cover: company being audited

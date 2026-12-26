@@ -185,6 +185,19 @@ func (p *prober) probeOne(id string) (ProbeResult, bool) {
 		if c, b := p.get("/config"); c > 0 && strings.Contains(string(b), `"version"`) && strings.Contains(string(b), "components") {
 			return ok(field(jsonObj(b), "version"))
 		}
+	case "magnitude":
+		if c, b := p.get("/health"); c > 0 {
+			m := jsonObj(b)
+			if strings.Contains(strings.ToLower(field(m, "service")), "magnitude") || strings.Contains(low(b), "magnitude-acn") {
+				return ok(field(m, "version"))
+			}
+		}
+	case "llm-d-router":
+		// pd-sidecar answers GET /health; require a process/container hint before
+		// treating a generic health document as llm-d-router (see checkServices).
+		if c, b := p.get("/health"); c == 200 && (strings.Contains(low(b), "llm-d") || strings.Contains(low(b), "pd-sidecar")) {
+			return ok("")
+		}
 	}
 	return ProbeResult{}, false
 }

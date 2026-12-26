@@ -51,6 +51,25 @@ func TestBuildSummaryOmitsSecretsAndEvidence(t *testing.T) {
 	}
 }
 
+func TestBuildSummaryIncludesUpdateNotice(t *testing.T) {
+	notice := "Update available: v0.3.1 (current: v0.3.0) — run brew upgrade snuglai-scan or see Releases"
+	s := BuildSummaryNotice(sampleReport(), notice)
+	if s.UpdateNotice != notice {
+		t.Fatalf("update_notice field: %q", s.UpdateNotice)
+	}
+	if !strings.Contains(s.Text, notice) {
+		t.Fatalf("text missing update notice:\n%s", s.Text)
+	}
+	blob, _ := json.Marshal(s)
+	if !strings.Contains(string(blob), `"update_notice"`) || strings.Contains(string(blob), planted) {
+		t.Fatalf("payload: %s", blob)
+	}
+	plain := BuildSummary(sampleReport())
+	if plain.UpdateNotice != "" || strings.Contains(plain.Text, "Update available") {
+		t.Fatalf("default summary should omit update notice: %+v", plain)
+	}
+}
+
 func TestNotifyOnChangeGating(t *testing.T) {
 	r := sampleReport()
 	if !ShouldSend(r, false) {
@@ -127,12 +146,28 @@ func TestSendHonorsOnChangeSkip(t *testing.T) {
 	r := sampleReport()
 	r.BaselineDiff.NewCount = 0
 	r.BaselineDiff.CurrentScore = r.BaselineDiff.PreviousScore
-	err := Send(r, Options{Slack: true, SlackURL: srv.URL, OnChange: true}, "")
+	err := Send(r, Options{Slack: true, SlackURL: srv.URL, OnChange: true, UpdateNotice: "Update available: v0.3.1 (current: v0.3.0) — run brew upgrade snuglai-scan or see Releases"}, "")
 	if !Skipped(err) {
 		t.Fatalf("want skip, got %v", err)
 	}
 	if called {
 		t.Fatal("suppressed notification still posted")
+	}
+}
+
+func TestSendIncludesUpdateNoticeWhenDelivered(t *testing.T) {
+	var body []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+		w.WriteHeader(200)
+	}))
+	defer srv.Close()
+	notice := "Update available: v0.3.1 (current: v0.3.0) — run brew upgrade snuglai-scan or see Releases"
+	if err := Send(sampleReport(), Options{Webhook: true, WebhookURL: srv.URL, UpdateNotice: notice}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), notice) {
+		t.Fatalf("webhook missing update notice: %s", body)
 	}
 }
 

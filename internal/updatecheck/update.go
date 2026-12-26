@@ -1,5 +1,6 @@
-// Package updatecheck looks up the latest GitHub Release. It runs only when
-// the user invokes `snuglai-scan check-update`; a scan never calls it.
+// Package updatecheck looks up the latest GitHub Release. It runs when the
+// user invokes `snuglai-scan check-update`, or when a scheduled scan is
+// installed with the opt-in `--check-update` flag. A default scan never calls it.
 package updatecheck
 
 import (
@@ -80,6 +81,14 @@ func Check(current, url string, client *http.Client) (Result, error) {
 		UpdateAvail: scan.VersionLess(cur, latest),
 		HTMLURL:     html,
 	}, nil
+}
+
+// Notice is the one-line update message used by scheduled scans and notifications.
+func Notice(r Result) string {
+	if !r.UpdateAvail || r.Latest == "" {
+		return ""
+	}
+	return fmt.Sprintf("Update available: v%s (current: v%s) — run %s or see Releases", r.Latest, r.Current, BrewUpgrade)
 }
 
 // Format is the human-readable check-update output, including upgrade instructions.

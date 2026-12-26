@@ -74,6 +74,16 @@ var appDefs = []appDef{
 		"*": {"~/.langflow", "~/.cache/langflow", "bin:langflow"}}},
 	{ID: "litellm", Name: "LiteLLM proxy", Kind: "ai-server", Product: "litellm", Paths: map[string][]string{
 		"*": {"bin:litellm"}}},
+	{ID: "magnitude", Name: "Magnitude CLI", Kind: "local-model-runtime", Product: "magnitude", Paths: map[string][]string{
+		"*":       {"~/.magnitude", "~/.magnitude/bin/magnitude", "~/.magnitude/cli", "bin:magnitude"},
+		"windows": {"~/.magnitude", "~/.magnitude/bin/magnitude.exe", "~/.magnitude/cli", "~/AppData/Roaming/npm/magnitude", "~/AppData/Roaming/npm/magnitude.cmd", "bin:magnitude.exe"},
+		"darwin":  {"/Applications/Magnitude.app", "~/Applications/Magnitude.app"}}},
+	{ID: "ai-jail", Name: "ai-jail", Kind: "agent-cli", Product: "ai-jail", Paths: map[string][]string{
+		"*":       {"~/.config/ai-jail", "~/.local/share/ai-jail", "bin:ai-jail"},
+		"windows": {"bin:ai-jail.exe"}}},
+	{ID: "llm-d-router", Name: "llm-d-router", Kind: "ai-server", Product: "llm-d-router", Paths: map[string][]string{
+		"*":       {"bin:pd-sidecar", "bin:llm-d-router"},
+		"windows": {"bin:pd-sidecar.exe", "bin:llm-d-router.exe"}}},
 }
 
 var plistVer = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>`)
@@ -155,6 +165,18 @@ func (s *Scanner) checkApps() {
 		for _, def := range appDefs {
 			if def.ID == "comfyui" {
 				add(def, dir, "")
+			}
+		}
+	}
+	s.collectCLIPackageVersions()
+	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true}
+	for _, o := range s.obs {
+		if !cliProducts[o.Product] || o.Version == "" {
+			continue
+		}
+		for _, def := range appDefs {
+			if def.Product == o.Product {
+				add(def, o.Source, o.Version)
 			}
 		}
 	}

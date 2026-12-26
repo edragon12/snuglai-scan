@@ -48,7 +48,7 @@ Run the end-to-end leak check (builds a fixture home with planted **fake** secre
 These are hard requirements. Tests enforce most of them.
 
 1. **Read-only.** A check must never write, modify, delete, or execute the files it inspects. The only files a scan writes are its own reports. Scheduler files are written only by `schedule install` / `schedule remove`.
-2. **No network beyond localhost on a default scan.** A regular scan must never contact remote hosts. Localhost probes must stay `GET` requests to `127.0.0.1` and must respect `--no-probe`. Outbound calls are allowed only for explicit opt-in paths: `--notify-*` and `snuglai-scan check-update`.
+2. **No network beyond localhost on a default scan.** A regular scan must never contact remote hosts. Localhost probes must stay `GET` requests to `127.0.0.1` and must respect `--no-probe`. Outbound calls are allowed only for explicit opt-in paths: `--notify-*`, `snuglai-scan check-update`, and scheduled scans installed with `--check-update`.
 3. **Never output a secret.** Report only the secret type, path (home shown as `~`), line number, vendor prefix, length, and a short hash fingerprint. Pass strings through the redaction package.
 4. **Never hang.** Reads of files and folders must use the existing timeouts, and the overall `--timeout` must be respected.
 5. **Keep the JSON schema stable.** Add fields; do not rename or remove existing ones.
@@ -78,6 +78,7 @@ The embedded table `internal/scan/vulns.json` lists known-vulnerable versions of
    | `product` | Lowercase product key used by the scanner, for example `litellm` |
    | `display` | Product name shown in the report |
    | `cve` | CVE ID, if assigned |
+   | `introduced_in` | Optional first affected version. Empty means every version below `fixed_in` |
    | `fixed_in` | First fixed version |
    | `severity` | `critical`, `high`, `medium`, or `low` |
    | `exposed_severity` | Severity to use when the service is reachable beyond localhost |
@@ -89,7 +90,7 @@ The embedded table `internal/scan/vulns.json` lists known-vulnerable versions of
 5. Add or adjust a test in `internal/scan/` that covers the new version boundary.
 6. In the pull request, link the OSV, GHSA, or vendor advisory you used.
 
-Note: the matcher currently supports one `fixed_in` per entry. If a product has different fixes on several release lines, say so in the entry text and in the pull request.
+Note: the matcher supports one `fixed_in` per entry, plus an optional `introduced_in` lower bound (`introduced_in <= version < fixed_in`). If a product has different fixes on several release lines, say so in the entry text and in the pull request.
 
 ## Pull requests
 

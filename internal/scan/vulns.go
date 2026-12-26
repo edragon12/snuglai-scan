@@ -19,6 +19,7 @@ type vulnEntry struct {
 	Product         string `json:"product"`
 	Display         string `json:"display"`
 	CVE             string `json:"cve"`
+	IntroducedIn    string `json:"introduced_in,omitempty"` // first affected version; empty = any version below FixedIn
 	FixedIn         string `json:"fixed_in"`
 	Severity        string `json:"severity"`
 	ExposedSeverity string `json:"exposed_severity"`
@@ -126,7 +127,7 @@ func (s *Scanner) checkVersions() {
 			if e.Product != k.p {
 				continue
 			}
-			if o.Version == "" || !VersionLess(o.Version, e.FixedIn) {
+			if o.Version == "" || !versionAffected(o.Version, e) {
 				continue
 			}
 			sev, _ := model.ParseSeverity(e.Severity)
@@ -135,8 +136,12 @@ func (s *Scanner) checkVersions() {
 					sev = es
 				}
 			}
+			detected := fmt.Sprintf("%s version %s detected (fixed in %s)", e.Display, o.Version, e.FixedIn)
+			if e.IntroducedIn != "" {
+				detected = fmt.Sprintf("%s version %s detected (affected from %s, fixed in %s)", e.Display, o.Version, e.IntroducedIn, e.FixedIn)
+			}
 			ev := []string{
-				fmt.Sprintf("%s version %s detected (fixed in %s)", e.Display, o.Version, e.FixedIn),
+				detected,
 				"seen via: " + strings.Join(dedupe(srcs[k]), "; "),
 			}
 			if o.Exposed {
@@ -154,6 +159,18 @@ func (s *Scanner) checkVersions() {
 			s.add(f)
 		}
 	}
+}
+
+// versionAffected reports whether ver is inside the advisory range:
+// introduced_in <= ver < fixed_in. Missing introduced_in means every version below fixed_in.
+func versionAffected(ver string, e vulnEntry) bool {
+	if ver == "" || len(ParseVersion(ver)) == 0 || e.FixedIn == "" {
+		return false
+	}
+	if e.IntroducedIn != "" && VersionLess(ver, e.IntroducedIn) {
+		return false
+	}
+	return VersionLess(ver, e.FixedIn)
 }
 
 func dedupe(in []string) []string {

@@ -47,7 +47,8 @@ var svcPorts = map[int][]svcDef{
 	4000:  {{ID: "litellm", Name: "LiteLLM proxy", Product: "litellm", Ambiguous: true, Hints: []string{"litellm"}}},
 	1337:  {{ID: "jan", Name: "Jan local API server", NoAuth: true, Ambiguous: true, Hints: []string{"jan"}}},
 	4891:  {{ID: "gpt4all", Name: "GPT4All local API server", NoAuth: true, Hints: []string{"gpt4all"}}},
-	8000:  {{ID: "vllm", Name: "vLLM / OpenAI-compatible server", Product: "vllm", NoAuth: true, Ambiguous: true, Hints: []string{"vllm"}}},
+	8000:  {{ID: "vllm", Name: "vLLM / OpenAI-compatible server", Product: "vllm", NoAuth: true, Ambiguous: true, Hints: []string{"vllm"}}, {ID: "llm-d-router", Name: "llm-d-router pd-sidecar", Product: "llm-d-router", NoAuth: true, Ambiguous: true, Hints: []string{"pd-sidecar", "llm-d-router", "llm-d"}}},
+	10100: {{ID: "magnitude", Name: "Magnitude CLI local service", Product: "magnitude", NoAuth: true, Hints: []string{"magnitude"}}},
 }
 
 // ---- probing ------------------------------------------------------------------
@@ -381,6 +382,9 @@ func (s *Scanner) checkServices() {
 			s.observe(def.Product, version, fmt.Sprintf("running service on port %d", port), exposed)
 		}
 		s.addListenerFinding(li, *def, exposed)
+		if s.cfg.Probe {
+			s.checkOriginNullCORS(port, *def, li)
+		}
 	}
 }
 
@@ -437,6 +441,10 @@ func bindFix(id string, port int) string {
 		return "Start ComfyUI with --listen 127.0.0.1 (the default) and avoid --listen 0.0.0.0; ComfyUI has no authentication."
 	case "lm-studio":
 		return "In LM Studio > Developer, turn off \"Serve on Local Network\" so the server binds to localhost only."
+	case "magnitude":
+		return "Keep Magnitude on 127.0.0.1 (the default). Upgrade the CLI to 0.1.4 or later so the local service rejects Origin: null and file://."
+	case "llm-d-router":
+		return "Publish the pd-sidecar port on 127.0.0.1 only, or keep it inside the cluster network, and upgrade llm-d-router to a release after 1.1.0."
 	}
 	return fmt.Sprintf("Bind the service to 127.0.0.1 (or firewall tcp/%d) and place an authenticating reverse proxy or VPN in front if remote access is required.", port)
 }

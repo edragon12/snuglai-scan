@@ -103,12 +103,13 @@ func Install(h Host, spec Spec) error {
 		return err
 	}
 	return WriteMeta(h.Home, Meta{
-		Every:     spec.Every,
-		At:        spec.At,
-		Out:       spec.Out,
-		Command:   CommandLine(spec, h.GOOS),
-		Backend:   backend,
-		Installed: time.Now().Format(time.RFC3339),
+		Every:       spec.Every,
+		At:          spec.At,
+		Out:         spec.Out,
+		Command:     CommandLine(spec, h.GOOS),
+		Backend:     backend,
+		Installed:   time.Now().Format(time.RFC3339),
+		CheckUpdate: spec.CheckUpdate,
 	})
 }
 

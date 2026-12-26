@@ -27,11 +27,11 @@ func TestVersionLess(t *testing.T) {
 
 func TestVulnTableEmbedded(t *testing.T) {
 	tb := loadVulns()
-	if tb.Updated != "2026-12-23" || len(tb.Entries) != 6 {
+	if tb.Updated != "2026-12-26" || len(tb.Entries) != 9 {
 		t.Fatalf("updated=%q entries=%d", tb.Updated, len(tb.Entries))
 	}
-	want := map[string]string{"OLLAMA-001": "0.35.0", "OPENWEBUI-001": "0.11.4", "LANGFLOW-001": "1.13.0", "OPENWEBUI-002": "0.12.0", "LITELLM-001": "1.103.0", "LITELLM-002": "1.110.2"}
-	verified := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true}
+	want := map[string]string{"OLLAMA-001": "0.35.0", "OPENWEBUI-001": "0.11.4", "LANGFLOW-001": "1.13.0", "OPENWEBUI-002": "0.12.0", "LITELLM-001": "1.103.0", "LITELLM-002": "1.110.2", "MAGNITUDE-001": "0.1.4", "AIJAIL-001": "3.10.2", "LLMDROUTER-001": "1.1.1"}
+	verified := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true}
 	for _, e := range tb.Entries {
 		if want[e.ID] != e.FixedIn {
 			t.Errorf("%s fixed_in %s", e.ID, e.FixedIn)
@@ -46,7 +46,7 @@ func TestVulnTableEmbedded(t *testing.T) {
 			t.Errorf("%s must be marked unverified", e.ID)
 		}
 	}
-	if !strings.Contains(vulnNote(), "updated 2026-12-23, 6 entries") {
+	if !strings.Contains(vulnNote(), "updated 2026-12-26, 9 entries") {
 		t.Errorf("vuln note: %s", vulnNote())
 	}
 }
