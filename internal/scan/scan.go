@@ -376,6 +376,7 @@ var skipDirs = map[string]bool{
 var distRe = map[string]string{
 	"open_webui": "open-webui", "open-webui": "open-webui", "langflow": "langflow",
 	"litellm": "litellm", "vllm": "vllm",
+	"dify": "dify", "dify-api": "dify", "dify_api": "dify",
 }
 
 const maxWalkEntries = 400000

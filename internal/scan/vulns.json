@@ -1,6 +1,6 @@
 {
   "_note": "Curated advisory list maintained by Snuglai. Entries should be verified against vendor advisories before acting. Edit this file and rebuild to update (go:embed).",
-  "updated": "2026-12-26",
+  "updated": "2026-12-27",
   "entries": [
     {
       "id": "OLLAMA-001",
@@ -128,6 +128,35 @@
       "summary": "From 0.4.0 through 1.1.0, pd-sidecar buffered the full prefill response with no size limit. An unauthenticated caller can send a long prompt with prompt_logprobs so bufferedResponseWriter and json.Unmarshal consume gigabytes, OOM-kill the sidecar, and fail routed requests. NVD severity: high (CVSS 3.1 7.5). The last affected release is 1.1.0; this scanner treats 1.1.1 as the first fixed version because the matcher uses a single first-fixed version.",
       "fix": "Upgrade llm-d-router / pd-sidecar to a release after 1.1.0 (pull a pinned ghcr.io/llm-d/llm-d-router-disagg-sidecar image newer than v1.1.0) and recreate the pods. Until then, keep the sidecar off untrusted networks and restrict who can send inference requests.",
       "source": "CVE record CVE-2026-160128, GitHub advisory GHSA-vhcg-gfgp-h37f, VulnCheck advisory, and OSV (introduced 0.4.0, last_affected 1.1.0), checked 2026-12-26",
+      "verified": true
+    },
+    {
+      "id": "CRUSH-001",
+      "product": "crush",
+      "display": "Charmbracelet Crush",
+      "cve": "CVE-2026-160396",
+      "fixed_in": "1.2.0",
+      "severity": "high",
+      "exposed_severity": "high",
+      "title": "Charmbracelet Crush older than 1.2.0: a crafted filename can turn auto-approved git grep into command execution (CVE-2026-160396)",
+      "summary": "Before 1.2.0 the Crush bash tool auto-approved git grep after checking flags, but before shell glob expansion. A repository can commit a filename that expands to a -O option, so git grep runs an attacker-chosen command without a permission prompt. NVD/VulnCheck severity: high (CVSS 4.0 7.3).",
+      "fix": "Upgrade Crush to 1.2.0 or later (`npm install -g @charmland/crush@1.2.0`, `brew upgrade charmbracelet/tap/crush`, or install the current GitHub release). Until then, do not open untrusted repositories in Crush.",
+      "source": "CVE record CVE-2026-160396, NVD, VulnCheck advisory crush-before-1.2.0-argument-injection-via-glob-expanded-git-grep-o-flag, and vendor fix in charmbracelet/crush v1.2.0, checked 2026-12-27",
+      "verified": true
+    },
+    {
+      "id": "DIFY-001",
+      "product": "dify",
+      "display": "Dify",
+      "cve": "CVE-2026-160079",
+      "affected": ["1.20.0", "1.21.0"],
+      "fixed_in": "",
+      "severity": "medium",
+      "exposed_severity": "high",
+      "title": "Dify 1.20.0 and 1.21.0: path traversal in dify-agent execution bindings (CVE-2026-160079)",
+      "summary": "Dify 1.20.0 and 1.21.0 resolve execution-binding paths in dify-agent without blocking directory traversal (resolve_binding_path in binding_files.py). A remote caller can read files outside the intended binding directory. A public exploit is listed. No fixed upstream release is confirmed yet. NVD/VulDB severity: medium (CVSS 4.0 5.5).",
+      "fix": "No upstream fix is confirmed yet. Restrict access to the Dify instance, isolate dify-agent execution bindings from untrusted networks, and watch for a vendor patch. Do not expose the agent binding service beyond localhost or a private network.",
+      "source": "CVE record CVE-2026-160079, NVD, and VulDB entries 465338 / CVE-2026-160079 (affected 1.20.0 and 1.21.0; no fixed release listed), checked 2026-12-27",
       "verified": true
     }
   ]

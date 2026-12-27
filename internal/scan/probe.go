@@ -192,6 +192,13 @@ func (p *prober) probeOne(id string) (ProbeResult, bool) {
 				return ok(field(m, "version"))
 			}
 		}
+	case "dots-ocr-batch":
+		if c, b := p.get("/config"); c > 0 && dotsOCRBatchBody(b) {
+			return ok(field(jsonObj(b), "version"))
+		}
+		if c, b := p.get("/"); c == 200 && dotsOCRBatchBody(b) {
+			return ok("")
+		}
 	case "llm-d-router":
 		// pd-sidecar answers GET /health; require a process/container hint before
 		// treating a generic health document as llm-d-router (see checkServices).

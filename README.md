@@ -12,7 +12,7 @@
 
 ## What it checks
 
-- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Copilot/Continue/Cline, browser AI extensions, and more)
+- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Charmbracelet Crush, Dify, Copilot/Continue/Cline, browser AI extensions, and more)
 - **Local AI services** that are listening, and whether they are reachable beyond localhost
 - **Origin: null CORS reflection** on already-discovered local AI HTTP services (loopback GET only; `--no-probe` disables it)
 - **Known-vulnerable versions** of local AI tools, using a curated advisory table (`internal/scan/vulns.json`)
@@ -230,6 +230,7 @@ The CLI checks one computer at a time. For an audit across every laptop and serv
 
 - Known-vulnerability checks for Magnitude CLI (`CVE-2026-160023`), ai-jail (`CVE-2026-160020`), and llm-d-router (`CVE-2026-160128`).
 - Loopback `Origin: null` CORS reflection check on local AI HTTP services already found by the scan. See [CHANGELOG.md](CHANGELOG.md).
+- Known-vulnerability checks for Charmbracelet Crush (`CVE-2026-160396`) and Dify 1.20.0 / 1.21.0 (`CVE-2026-160079`), plus detection of an exposed dots.ocr batch Gradio demo (`CVE-2026-160205`).
 
 ## What's new in 0.3.0
 
