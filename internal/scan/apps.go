@@ -84,6 +84,11 @@ var appDefs = []appDef{
 	{ID: "llm-d-router", Name: "llm-d-router", Kind: "ai-server", Product: "llm-d-router", Paths: map[string][]string{
 		"*":       {"bin:pd-sidecar", "bin:llm-d-router"},
 		"windows": {"bin:pd-sidecar.exe", "bin:llm-d-router.exe"}}},
+	{ID: "crush", Name: "Charmbracelet Crush", Kind: "agent-cli", Product: "crush", Paths: map[string][]string{
+		"*":       {"~/.config/crush", "~/.local/share/crush", "bin:crush"},
+		"windows": {"~/.config/crush", "~/AppData/Local/crush", "~/AppData/Roaming/npm/crush", "~/AppData/Roaming/npm/crush.cmd", "bin:crush.exe"}}},
+	{ID: "dify", Name: "Dify", Kind: "ai-server", Product: "dify", Paths: map[string][]string{
+		"*": {"~/dify", "~/.dify", "~/src/dify", "~/projects/dify"}}},
 }
 
 var plistVer = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>`)
@@ -169,7 +174,7 @@ func (s *Scanner) checkApps() {
 		}
 	}
 	s.collectCLIPackageVersions()
-	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true}
+	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true}
 	for _, o := range s.obs {
 		if !cliProducts[o.Product] || o.Version == "" {
 			continue

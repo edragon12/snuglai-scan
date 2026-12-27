@@ -36,6 +36,7 @@ var imageDefs = []imageDef{
 	{regexp.MustCompile(`invokeai`), "", "InvokeAI", ""},
 	{regexp.MustCompile(`tabbyml|/tabby$`), "", "Tabby", ""},
 	{regexp.MustCompile(`lobe-?chat`), "", "LobeChat", ""},
+	{regexp.MustCompile(`dify-(api|web|agent)`), "dify", "Dify", "dify"},
 	{regexp.MustCompile(`(^|/)dify`), "", "Dify", ""},
 	{regexp.MustCompile(`privategpt`), "", "PrivateGPT", ""},
 	{regexp.MustCompile(`nextchat|chatgpt-next-web`), "", "NextChat", ""},

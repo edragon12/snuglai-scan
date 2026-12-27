@@ -24,6 +24,7 @@ type RawListener struct {
 	Port    int
 	PID     int
 	Process string
+	Cmdline string
 }
 
 // ---- known services -----------------------------------------------------------
@@ -287,6 +288,9 @@ func (s *Scanner) checkServices() {
 		s.note("could not list listening sockets: " + err.Error())
 		return
 	}
+	if s.cfg.Listeners == nil {
+		s.fillListenerCmdlines(raw)
+	}
 	type agg struct {
 		scope string
 		addrs []string
@@ -386,6 +390,7 @@ func (s *Scanner) checkServices() {
 			s.checkOriginNullCORS(port, *def, li)
 		}
 	}
+	s.checkDotsOCRBatchDemo(raw)
 }
 
 func (s *Scanner) addListenerFinding(li model.Listener, def svcDef, exposed bool) {
@@ -445,6 +450,8 @@ func bindFix(id string, port int) string {
 		return "Keep Magnitude on 127.0.0.1 (the default). Upgrade the CLI to 0.1.4 or later so the local service rejects Origin: null and file://."
 	case "llm-d-router":
 		return "Publish the pd-sidecar port on 127.0.0.1 only, or keep it inside the cluster network, and upgrade llm-d-router to a release after 1.1.0."
+	case "dots-ocr-batch":
+		return "Stop exposing the dots.ocr batch Gradio demo, or bind it to 127.0.0.1 (`server_name=\"127.0.0.1\"` in demo/demo_gradio_batch.py). The demo has no login and is unpatched (CVE-2026-160205)."
 	}
 	return fmt.Sprintf("Bind the service to 127.0.0.1 (or firewall tcp/%d) and place an authenticating reverse proxy or VPN in front if remote access is required.", port)
 }

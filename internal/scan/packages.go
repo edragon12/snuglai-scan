@@ -27,6 +27,10 @@ func (s *Scanner) collectCLIPackageVersions() {
 	s.observeCargoCrate("ai-jail", "ai-jail")
 	s.observeHomebrewFormula("ai-jail", "ai-jail")
 	s.observeHomebrewFormula("llm-d-router", "llm-d-router")
+	s.observeNpmPackage("@charmland/crush", "crush")
+	s.observeHomebrewFormula("crush", "crush")
+	s.observeGoModule("github.com/charmbracelet/crush", "crush")
+	s.observeDifyInstalls()
 }
 
 func (s *Scanner) observeMagnitudeInstall() {
@@ -139,6 +143,96 @@ func (s *Scanner) observeCargoCrate(crate, product string) {
 			}
 		}
 	}
+}
+
+var (
+	pyprojectVer = regexp.MustCompile(`(?m)^version\s*=\s*["']([^"']+)["']`)
+	difyCurrent  = regexp.MustCompile(`CURRENT_VERSION:[^=]*=\s*Field\([^)]*default\s*=\s*["']([^"']+)["']`)
+	goModVer     = regexp.MustCompile(`@v?(\d+\.\d+(?:\.\d+)?)`)
+)
+
+func (s *Scanner) observeGoModule(mod, product string) {
+	roots := []string{s.home("go", "pkg", "mod")}
+	if gopath := strings.TrimSpace(s.cfg.Env("GOPATH")); gopath != "" {
+		roots = append(roots, filepath.Join(gopath, "pkg", "mod"))
+	}
+	seen := map[string]bool{}
+	for _, root := range roots {
+		pattern := filepath.Join(root, filepath.FromSlash(mod)+"@v*")
+		matches, err := filepath.Glob(pattern)
+		if err != nil {
+			continue
+		}
+		for i, m := range matches {
+			if i >= 40 {
+				break
+			}
+			if seen[m] {
+				continue
+			}
+			seen[m] = true
+			base := filepath.Base(m)
+			ver := ""
+			if mm := goModVer.FindStringSubmatch(base); mm != nil {
+				ver = mm[1]
+			}
+			if ver == "" || !semverDir.MatchString(ver) {
+				continue
+			}
+			s.observe(product, ver, "Go module cache "+s.display(m), false)
+		}
+	}
+}
+
+func (s *Scanner) observeDifyInstalls() {
+	candidates := []string{
+		s.home("dify"),
+		s.home(".dify"),
+		s.home("src", "dify"),
+		s.home("projects", "dify"),
+		s.home("code", "dify"),
+	}
+	for _, p := range s.walk.composeFiles {
+		dir := filepath.Dir(p)
+		if strings.EqualFold(filepath.Base(dir), "docker") {
+			candidates = append(candidates, filepath.Dir(dir))
+		}
+		candidates = append(candidates, dir)
+	}
+	seen := map[string]bool{}
+	for _, root := range candidates {
+		if root == "" || seen[root] || !isDir(root) {
+			continue
+		}
+		seen[root] = true
+		if ver := difyVersionAt(root); ver != "" {
+			s.observe("dify", ver, "Dify checkout "+s.display(root), false)
+		}
+	}
+}
+
+func difyVersionAt(root string) string {
+	for _, rel := range []string{"api/pyproject.toml", "pyproject.toml"} {
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil || len(b) > 1<<20 {
+			continue
+		}
+		text := string(b)
+		if !strings.Contains(strings.ToLower(text), "dify") && !strings.Contains(rel, "api/") {
+			continue
+		}
+		if m := pyprojectVer.FindStringSubmatch(text); m != nil {
+			return m[1]
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(root, "api", "configs", "packaging", "__init__.py"))
+	if err != nil || len(b) > 1<<20 {
+		return ""
+	}
+	if m := difyCurrent.FindStringSubmatch(string(b)); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 func (s *Scanner) observeHomebrewFormula(formula, product string) {

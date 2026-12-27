@@ -15,19 +15,20 @@ import (
 var vulnJSON []byte
 
 type vulnEntry struct {
-	ID              string `json:"id"`
-	Product         string `json:"product"`
-	Display         string `json:"display"`
-	CVE             string `json:"cve"`
-	IntroducedIn    string `json:"introduced_in,omitempty"` // first affected version; empty = any version below FixedIn
-	FixedIn         string `json:"fixed_in"`
-	Severity        string `json:"severity"`
-	ExposedSeverity string `json:"exposed_severity"`
-	Title           string `json:"title"`
-	Summary         string `json:"summary"`
-	Fix             string `json:"fix"`
-	Source          string `json:"source"`
-	Verified        bool   `json:"verified"`
+	ID              string   `json:"id"`
+	Product         string   `json:"product"`
+	Display         string   `json:"display"`
+	CVE             string   `json:"cve"`
+	IntroducedIn    string   `json:"introduced_in,omitempty"` // first affected version; empty = any version below FixedIn
+	FixedIn         string   `json:"fixed_in"`
+	Affected        []string `json:"affected,omitempty"` // exact affected versions; used when no fixed release exists
+	Severity        string   `json:"severity"`
+	ExposedSeverity string   `json:"exposed_severity"`
+	Title           string   `json:"title"`
+	Summary         string   `json:"summary"`
+	Fix             string   `json:"fix"`
+	Source          string   `json:"source"`
+	Verified        bool     `json:"verified"`
 }
 
 type vulnTable struct {
@@ -140,6 +141,16 @@ func (s *Scanner) checkVersions() {
 			if e.IntroducedIn != "" {
 				detected = fmt.Sprintf("%s version %s detected (affected from %s, fixed in %s)", e.Display, o.Version, e.IntroducedIn, e.FixedIn)
 			}
+			if len(e.Affected) > 0 {
+				detected = fmt.Sprintf("%s version %s detected (affected versions %s", e.Display, o.Version, strings.Join(e.Affected, ", "))
+				if e.FixedIn == "" {
+					detected += "; no upstream fix confirmed yet)"
+				} else {
+					detected += "; fixed in " + e.FixedIn + ")"
+				}
+			} else if e.FixedIn == "" {
+				detected = fmt.Sprintf("%s version %s detected (no upstream fix confirmed yet)", e.Display, o.Version)
+			}
 			ev := []string{
 				detected,
 				"seen via: " + strings.Join(dedupe(srcs[k]), "; "),
@@ -163,14 +174,50 @@ func (s *Scanner) checkVersions() {
 
 // versionAffected reports whether ver is inside the advisory range:
 // introduced_in <= ver < fixed_in. Missing introduced_in means every version below fixed_in.
+// When Affected lists exact versions, only those versions match (used when no fix is published).
 func versionAffected(ver string, e vulnEntry) bool {
-	if ver == "" || len(ParseVersion(ver)) == 0 || e.FixedIn == "" {
+	if ver == "" || len(ParseVersion(ver)) == 0 {
+		return false
+	}
+	if len(e.Affected) > 0 {
+		for _, a := range e.Affected {
+			if versionsEqual(ver, a) {
+				return true
+			}
+		}
+		return false
+	}
+	if e.FixedIn == "" {
 		return false
 	}
 	if e.IntroducedIn != "" && VersionLess(ver, e.IntroducedIn) {
 		return false
 	}
 	return VersionLess(ver, e.FixedIn)
+}
+
+func versionsEqual(a, b string) bool {
+	x, y := ParseVersion(a), ParseVersion(b)
+	if len(x) == 0 || len(y) == 0 {
+		return false
+	}
+	n := len(x)
+	if len(y) > n {
+		n = len(y)
+	}
+	for i := 0; i < n; i++ {
+		var p, q int
+		if i < len(x) {
+			p = x[i]
+		}
+		if i < len(y) {
+			q = y[i]
+		}
+		if p != q {
+			return false
+		}
+	}
+	return true
 }
 
 func dedupe(in []string) []string {

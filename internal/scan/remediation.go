@@ -541,6 +541,13 @@ func (s *Scanner) fixService(f *model.Finding) []string {
 			vpn,
 			verify,
 		}
+	case "dots-ocr-batch":
+		return []string{
+			"Stop the dots.ocr batch Gradio demo, or restart it bound to localhost only.",
+			"Edit `demo/demo_gradio_batch.py` and change both `server_name=\"0.0.0.0\"` values to `server_name=\"127.0.0.1\"`.",
+			"Do not publish the demo port on a LAN, VPN, or the internet. The demo has no login and is unpatched (CVE-2026-160205).",
+			verify,
+		}
 	}
 	return []string{
 		"Restart the service bound to `127.0.0.1` instead of all interfaces (look for a `--host`, `--listen` or `HOST` setting, or publish a container port as `127.0.0.1:" + port + ":<container-port>`).",
@@ -625,11 +632,30 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 			"Until the upgrade is done, keep pd-sidecar off untrusted networks and limit who can send inference requests with `prompt_logprobs`.",
 			"Check the result: the running image tag should be newer than 1.1.0.",
 		}
+	case strings.HasPrefix(id, "CRUSH"):
+		up = []string{
+			"Upgrade Crush to " + fixed + " or later: `npm install -g @charmland/crush@" + fixed + "`, `brew upgrade charmbracelet/tap/crush`, or install the current GitHub release.",
+			"If you installed with Go: `go install github.com/charmbracelet/crush@v" + fixed + "` (or newer).",
+			"Check the result: `crush --version` should print " + fixed + " or newer.",
+			"Until the upgrade is done, do not open untrusted repositories in Crush; a crafted filename can turn auto-approved `git grep` into command execution.",
+		}
+	case strings.HasPrefix(id, "DIFY"):
+		up = []string{
+			"No upstream fix is confirmed yet for CVE-2026-160079. Do not wait on a version number that has not been published.",
+			"Restrict access to this Dify instance: keep it on `127.0.0.1` or a private network, and put an authenticating reverse proxy or VPN in front if others must reach it.",
+			"Isolate `dify-agent` execution bindings from untrusted callers and from the host filesystem as far as the deployment allows.",
+			"Watch the Dify releases and advisories for a vendor patch, then upgrade every Dify image (api, web, agent backend) together.",
+		}
 	default:
 		up = []string{"Upgrade to " + fixed + " or later using the vendor's instructions: " + f.Fix}
 	}
 	steps := []string{"Back up anything you care about (for Ollama and Open WebUI, the models and data folders), and note the version you run now (see the evidence)."}
 	steps = append(steps, up...)
+	if strings.HasPrefix(id, "DIFY") {
+		steps = append(steps,
+			"Re-run snuglai-scan after you isolate the instance; the finding remains until the detected version is no longer 1.20.0 or 1.21.0.")
+		return steps
+	}
 	steps = append(steps,
 		"Read the release notes for breaking changes, and restart anything that depends on it.",
 		"Run snuglai-scan again; the finding disappears once the detected version is at or above "+fixed+".")
