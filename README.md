@@ -93,10 +93,16 @@ On macOS, the scan may ask for permission to read protected folders. Allow it fo
 
 ### Stay updated
 
-New AI CVE checks ship in GitHub Releases. To get notified:
+New AI CVE checks ship in GitHub Releases. `snuglai-scan` stays offline by default. Subscribe to new releases on the channel you already use:
 
-- On GitHub, click **Watch → Custom → Releases** for [edragon12/snuglai-scan](https://github.com/edragon12/snuglai-scan), or subscribe to the Atom feed [`https://github.com/edragon12/snuglai-scan/releases.atom`](https://github.com/edragon12/snuglai-scan/releases.atom).
-- Upgrade with `brew upgrade snuglai-scan`, or run `snuglai-scan check-update` to see whether a newer release exists.
+| Channel | Subscribe |
+| --- | --- |
+| **GitHub** | On [edragon12/snuglai-scan](https://github.com/edragon12/snuglai-scan), click **Watch → Custom → Releases** |
+| **RSS / Atom** | [`https://github.com/edragon12/snuglai-scan/releases.atom`](https://github.com/edragon12/snuglai-scan/releases.atom) |
+| **Slack** | `/feed subscribe https://github.com/edragon12/snuglai-scan/releases.atom` (built-in RSS app), or `/github subscribe edragon12/snuglai-scan releases` (GitHub for Slack) |
+| **Microsoft Teams / Discord** | Point a Teams RSS workflow or Discord RSS bot at `https://github.com/edragon12/snuglai-scan/releases.atom` |
+
+Upgrade with `brew upgrade snuglai-scan`, or run `snuglai-scan check-update` to see whether a newer release exists.
 
 A default scan never checks for updates. Scheduled scans can opt in with `schedule install --check-update`.
 
@@ -169,7 +175,7 @@ The Slack, webhook, and email **summary** includes the hostname, score/grade, se
 
 A default scan never checks for updates. To learn that a new version exists:
 
-1. Watch GitHub Releases (**Watch → Custom → Releases**) or subscribe to [`https://github.com/edragon12/snuglai-scan/releases.atom`](https://github.com/edragon12/snuglai-scan/releases.atom).
+1. Subscribe to new releases on GitHub, RSS/Atom, Slack, Teams, or Discord. See [Stay updated](#stay-updated).
 2. Run `snuglai-scan check-update` when you want to know. It asks GitHub Releases whether a newer version exists and prints upgrade instructions (`brew upgrade snuglai-scan` and the [GitHub Releases](https://github.com/edragon12/snuglai-scan/releases) URL).
 3. Optionally install scheduled scans with `--check-update` so a newer release is mentioned in the scheduled log and in any notification that is sent.
 4. If you installed with Homebrew: `brew upgrade snuglai-scan`.
