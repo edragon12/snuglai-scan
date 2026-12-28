@@ -31,6 +31,15 @@ func (s *Scanner) collectCLIPackageVersions() {
 	s.observeHomebrewFormula("crush", "crush")
 	s.observeGoModule("github.com/charmbracelet/crush", "crush")
 	s.observeDifyInstalls()
+	s.observeNpmPackage("vibe-kanban", "vibe-kanban")
+	s.observeNpxPackage("vibe-kanban", "vibe-kanban")
+	s.observeHomebrewFormula("vibe-kanban", "vibe-kanban")
+	s.observeCargoCrate("vibe-kanban", "vibe-kanban")
+	s.observeVibeKanbanInstall()
+	s.observePythonTool("jupyter-mcp-server", "jupyter-mcp-server")
+	s.observePythonTool("jupyter_mcp_server", "jupyter-mcp-server")
+	s.observeJupyterMCPCheckout()
+	s.observeObsidianMCPPlugins()
 }
 
 func (s *Scanner) observeMagnitudeInstall() {
@@ -233,6 +242,257 @@ func difyVersionAt(root string) string {
 		return m[1]
 	}
 	return ""
+}
+
+func (s *Scanner) observeNpxPackage(pkg, product string) {
+	roots := []string{
+		s.home(".npm", "_npx"),
+		s.home("AppData", "Local", "npm-cache", "_npx"),
+		s.home("AppData", "Roaming", "npm-cache", "_npx"),
+	}
+	n := 0
+	for _, root := range roots {
+		ents, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range ents {
+			if n >= 40 {
+				return
+			}
+			if !e.IsDir() {
+				continue
+			}
+			n++
+			p := filepath.Join(root, e.Name(), "node_modules", filepath.FromSlash(pkg), "package.json")
+			b, err := os.ReadFile(p)
+			if err != nil || len(b) > 1<<20 {
+				continue
+			}
+			var meta npmPackageJSON
+			if json.Unmarshal(b, &meta) != nil || meta.Version == "" {
+				continue
+			}
+			if meta.Name != "" && meta.Name != pkg {
+				continue
+			}
+			s.observe(product, meta.Version, "npx cache "+s.display(p), false)
+		}
+	}
+}
+
+func (s *Scanner) observeVibeKanbanInstall() {
+	for _, p := range []string{
+		s.home(".vibe-kanban", "package.json"),
+		s.home(".vibe-kanban", "version"),
+	} {
+		b, err := os.ReadFile(p)
+		if err != nil || len(b) > 1<<20 {
+			continue
+		}
+		if strings.HasSuffix(p, "package.json") {
+			var meta npmPackageJSON
+			if json.Unmarshal(b, &meta) == nil && meta.Version != "" {
+				s.observe("vibe-kanban", meta.Version, "Vibe Kanban metadata "+s.display(p), false)
+			}
+			continue
+		}
+		ver := strings.TrimSpace(string(b))
+		if semverDir.MatchString(ver) {
+			s.observe("vibe-kanban", ver, "Vibe Kanban metadata "+s.display(p), false)
+		}
+	}
+}
+
+func (s *Scanner) observePythonTool(pkg, product string) {
+	roots := []string{
+		s.home(".local", "share", "uv", "tools", pkg),
+		s.home(".local", "pipx", "venvs", pkg),
+		s.home("AppData", "Roaming", "uv", "tools", pkg),
+		s.home("pipx", "venvs", pkg),
+	}
+	for _, root := range roots {
+		s.observePythonDistUnder(root, product)
+	}
+}
+
+func (s *Scanner) observePythonDistUnder(root, product string) {
+	if root == "" || !isDir(root) {
+		return
+	}
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if name == "site-packages" || name == "dist-packages" {
+				s.collectDistsInto(p, product)
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		return nil
+	})
+}
+
+func (s *Scanner) collectDistsInto(dir, product string) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range ents {
+		n := e.Name()
+		if !strings.HasSuffix(n, ".dist-info") {
+			continue
+		}
+		prod, ver, ok := distProductVersion(strings.TrimSuffix(n, ".dist-info"))
+		if !ok || prod != product || ver == "" {
+			continue
+		}
+		s.observe(product, ver, "python package in "+s.display(dir), false)
+	}
+}
+
+func (s *Scanner) observeJupyterMCPCheckout() {
+	for _, root := range []string{
+		s.home("jupyter-mcp-server"),
+		s.home("src", "jupyter-mcp-server"),
+		s.home("projects", "jupyter-mcp-server"),
+		s.home("code", "jupyter-mcp-server"),
+	} {
+		b, err := os.ReadFile(filepath.Join(root, "pyproject.toml"))
+		if err != nil || len(b) > 1<<20 {
+			continue
+		}
+		text := string(b)
+		if !strings.Contains(strings.ToLower(text), "jupyter_mcp_server") && !strings.Contains(strings.ToLower(text), "jupyter-mcp-server") {
+			continue
+		}
+		if m := pyprojectVer.FindStringSubmatch(text); m != nil {
+			s.observe("jupyter-mcp-server", m[1], "jupyter-mcp-server checkout "+s.display(root), false)
+			continue
+		}
+		vb, err := os.ReadFile(filepath.Join(root, "jupyter_mcp_server", "__version__.py"))
+		if err != nil || len(vb) > 64<<10 {
+			continue
+		}
+		if m := regexp.MustCompile(`__version__\s*=\s*["']([^"']+)["']`).FindStringSubmatch(string(vb)); m != nil {
+			s.observe("jupyter-mcp-server", m[1], "jupyter-mcp-server checkout "+s.display(root), false)
+		}
+	}
+}
+
+type obsidianManifest struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+func (s *Scanner) observeObsidianMCPPlugins() {
+	seen := map[string]bool{}
+	check := func(manifest string) {
+		if manifest == "" || seen[manifest] {
+			return
+		}
+		seen[manifest] = true
+		b, err := os.ReadFile(manifest)
+		if err != nil || len(b) > 1<<20 {
+			return
+		}
+		var meta obsidianManifest
+		if json.Unmarshal(b, &meta) != nil || meta.Version == "" {
+			return
+		}
+		if !obsidianMCPManifest(meta) {
+			return
+		}
+		s.observe("obsidian-mcp", meta.Version, "Obsidian plugin manifest "+s.display(manifest), false)
+	}
+	for _, vault := range s.obsidianVaults() {
+		check(filepath.Join(vault, ".obsidian", "plugins", "semantic-vault-mcp", "manifest.json"))
+		plugDir := filepath.Join(vault, ".obsidian", "plugins")
+		ents, err := os.ReadDir(plugDir)
+		if err != nil {
+			continue
+		}
+		for i, e := range ents {
+			if i >= 80 {
+				break
+			}
+			if e.IsDir() {
+				check(filepath.Join(plugDir, e.Name(), "manifest.json"))
+			}
+		}
+	}
+}
+
+func obsidianMCPManifest(meta obsidianManifest) bool {
+	id := strings.ToLower(strings.TrimSpace(meta.ID))
+	name := strings.ToLower(strings.TrimSpace(meta.Name))
+	if id == "semantic-vault-mcp" {
+		return true
+	}
+	return strings.Contains(name, "semantic notes vault")
+}
+
+func (s *Scanner) obsidianVaults() []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if p == "" || seen[p] || !isDir(p) {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	add(s.home(".obsidian")) // unlikely vault root; kept for completeness
+	for _, cfg := range []string{
+		s.home(".config", "obsidian", "obsidian.json"),
+		s.home("Library", "Application Support", "obsidian", "obsidian.json"),
+		s.home("AppData", "Roaming", "obsidian", "obsidian.json"),
+	} {
+		b, err := os.ReadFile(cfg)
+		if err != nil || len(b) > 1<<20 {
+			continue
+		}
+		var doc struct {
+			Vaults map[string]struct {
+				Path string `json:"path"`
+			} `json:"vaults"`
+		}
+		if json.Unmarshal(b, &doc) != nil {
+			continue
+		}
+		for _, v := range doc.Vaults {
+			add(v.Path)
+		}
+	}
+	// Home walk skips Library and may miss vaults deeper than MaxDepth; still
+	// pick up vaults whose plugin folder is a direct child of a walked path by
+	// checking common vault locations.
+	for _, rel := range []string{"Documents", "Obsidian", "vaults", "notes", "Notes"} {
+		root := s.home(rel)
+		ents, err := os.ReadDir(root)
+		if err != nil {
+			if exists(filepath.Join(root, ".obsidian")) {
+				add(root)
+			}
+			continue
+		}
+		if exists(filepath.Join(root, ".obsidian")) {
+			add(root)
+		}
+		for i, e := range ents {
+			if i >= 40 {
+				break
+			}
+			if e.IsDir() {
+				add(filepath.Join(root, e.Name()))
+			}
+		}
+	}
+	return out
 }
 
 func (s *Scanner) observeHomebrewFormula(formula, product string) {

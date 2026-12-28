@@ -205,6 +205,10 @@ func (p *prober) probeOne(id string) (ProbeResult, bool) {
 		if c, b := p.get("/health"); c == 200 && (strings.Contains(low(b), "llm-d") || strings.Contains(low(b), "pd-sidecar")) {
 			return ok("")
 		}
+	case "vibe-kanban":
+		if c, b := p.get("/api/info"); c > 0 && vibeKanbanBody(b) {
+			return ok(vibeKanbanVersion(b))
+		}
 	}
 	return ProbeResult{}, false
 }

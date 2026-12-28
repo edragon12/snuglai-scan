@@ -24,27 +24,28 @@ const Version = "0.3.0"
 
 // Config controls a scan. Zero values are filled by Run.
 type Config struct {
-	Home         string // user home to scan
-	SysRoot      string // prefix for system paths (/Applications, /usr/bin, /proc...). "/" by default
-	OS, Arch     string
-	Env          func(string) string
-	Docker       func() (string, error) // injectable `docker ps` output: image|name|ports per line
-	NoDocker     bool
-	ShowIPv6     bool                             // show full IPv6 addresses in the HTML report/diagram (JSON network section too; --show-ipv6 keeps them)
-	ShowMACs     bool                             // unmask neighbor MAC addresses in outputs
-	NetCmd       func(key string) (string, error) // injectable read-only network command output (tests)
-	DebugProbe   func(string)                     // receives probe trace lines
-	Probe        bool                             // allow GET requests to 127.0.0.1
-	ExecVersions bool                             // allow running `<tool> --version` for installed tools
-	MaxDepth     int
-	Listeners    func() ([]RawListener, error) // injectable; default depends on OS
-	Prober       func(port int, candidates []string) ProbeResult
-	CORSProbe    func(port int) CORSNullResult // injectable Origin: null CORS probe (tests)
-	Now          func() time.Time
-	Version      string
-	Client       string // report cover: company being audited
-	PreparedBy   string // report cover: person/email who prepared the audit
-	Contact      string // report footer contact line
+	Home          string // user home to scan
+	SysRoot       string // prefix for system paths (/Applications, /usr/bin, /proc...). "/" by default
+	OS, Arch      string
+	Env           func(string) string
+	Docker        func() (string, error) // injectable `docker ps` output: image|name|ports per line
+	NoDocker      bool
+	ShowIPv6      bool                             // show full IPv6 addresses in the HTML report/diagram (JSON network section too; --show-ipv6 keeps them)
+	ShowMACs      bool                             // unmask neighbor MAC addresses in outputs
+	NetCmd        func(key string) (string, error) // injectable read-only network command output (tests)
+	DebugProbe    func(string)                     // receives probe trace lines
+	Probe         bool                             // allow GET requests to 127.0.0.1
+	ExecVersions  bool                             // allow running `<tool> --version` for installed tools
+	MaxDepth      int
+	Listeners     func() ([]RawListener, error) // injectable; default depends on OS
+	Prober        func(port int, candidates []string) ProbeResult
+	CORSProbe     func(port int) CORSNullResult // injectable Origin: null CORS probe (tests)
+	VibeHostProbe func(port int) VibeHostResult // injectable Vibe Kanban Host/Origin probe (tests)
+	Now           func() time.Time
+	Version       string
+	Client        string // report cover: company being audited
+	PreparedBy    string // report cover: person/email who prepared the audit
+	Contact       string // report footer contact line
 
 	// v0.2.3 safety nets (the zero values give the defaults).
 	IncludeProtected bool          // darwin: also walk Desktop/Documents/Downloads (may trigger a macOS permission prompt)
@@ -377,6 +378,7 @@ var distRe = map[string]string{
 	"open_webui": "open-webui", "open-webui": "open-webui", "langflow": "langflow",
 	"litellm": "litellm", "vllm": "vllm",
 	"dify": "dify", "dify-api": "dify", "dify_api": "dify",
+	"jupyter_mcp_server": "jupyter-mcp-server", "jupyter-mcp-server": "jupyter-mcp-server",
 }
 
 const maxWalkEntries = 400000
@@ -537,6 +539,33 @@ func isEnvFile(name string) bool {
 	return l == ".env" || strings.HasPrefix(l, ".env.") || strings.HasSuffix(l, ".env") || l == ".envrc"
 }
 
+// distProductVersion maps a .dist-info basename ("jupyter_mcp_server-2.2.5") to a
+// vuln-table product and version. Known names are matched as prefixes so a
+// hyphenated distribution name is not split at the last hyphen.
+func distProductVersion(base string) (prod, ver string, ok bool) {
+	low := strings.ToLower(base)
+	best := ""
+	for name := range distRe {
+		if strings.HasPrefix(low, name+"-") && len(name) > len(best) {
+			best = name
+		}
+	}
+	if best != "" {
+		ver = base[len(best)+1:]
+		if ver != "" && ver[0] >= '0' && ver[0] <= '9' {
+			return distRe[best], ver, true
+		}
+	}
+	i := strings.LastIndex(base, "-")
+	if i <= 0 {
+		return "", "", false
+	}
+	if prod, hit := distRe[strings.ToLower(base[:i])]; hit {
+		return prod, base[i+1:], true
+	}
+	return "", "", false
+}
+
 func (s *Scanner) collectDists(dir string) {
 	ents, err := os.ReadDir(dir)
 	if !s.readable(err) {
@@ -548,12 +577,8 @@ func (s *Scanner) collectDists(dir string) {
 			continue
 		}
 		base := strings.TrimSuffix(n, ".dist-info")
-		i := strings.LastIndex(base, "-")
-		if i <= 0 {
-			continue
-		}
-		if prod, ok := distRe[strings.ToLower(base[:i])]; ok {
-			s.walk.dists = append(s.walk.dists, distInfo{prod, base[i+1:], dir})
+		if prod, ver, ok := distProductVersion(base); ok {
+			s.walk.dists = append(s.walk.dists, distInfo{prod, ver, dir})
 		}
 	}
 }

@@ -27,12 +27,12 @@ func TestVersionLess(t *testing.T) {
 
 func TestVulnTableEmbedded(t *testing.T) {
 	tb := loadVulns()
-	if tb.Updated != "2026-12-27" || len(tb.Entries) != 11 {
+	if tb.Updated != "2026-12-28" || len(tb.Entries) != 14 {
 		t.Fatalf("updated=%q entries=%d", tb.Updated, len(tb.Entries))
 	}
-	want := map[string]string{"OLLAMA-001": "0.35.0", "OPENWEBUI-001": "0.11.4", "LANGFLOW-001": "1.13.0", "OPENWEBUI-002": "0.12.0", "LITELLM-001": "1.103.0", "LITELLM-002": "1.110.2", "MAGNITUDE-001": "0.1.4", "AIJAIL-001": "3.10.2", "LLMDROUTER-001": "1.1.1", "CRUSH-001": "1.2.0", "DIFY-001": ""}
-	verified := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true, "CRUSH-001": true, "DIFY-001": true}
-	needGHSA := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true}
+	want := map[string]string{"OLLAMA-001": "0.35.0", "OPENWEBUI-001": "0.11.4", "LANGFLOW-001": "1.13.0", "OPENWEBUI-002": "0.12.0", "LITELLM-001": "1.103.0", "LITELLM-002": "1.110.2", "MAGNITUDE-001": "0.1.4", "AIJAIL-001": "3.10.2", "LLMDROUTER-001": "1.1.1", "CRUSH-001": "1.2.0", "DIFY-001": "", "VIBEKANBAN-001": "0.1.47", "JUPYTERMCP-001": "2.2.6", "OBSIDIANMCP-001": "0.13.4"}
+	verified := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true, "CRUSH-001": true, "DIFY-001": true, "VIBEKANBAN-001": true, "JUPYTERMCP-001": true, "OBSIDIANMCP-001": true}
+	needGHSA := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true, "VIBEKANBAN-001": true, "JUPYTERMCP-001": true, "OBSIDIANMCP-001": true}
 	for _, e := range tb.Entries {
 		if want[e.ID] != e.FixedIn {
 			t.Errorf("%s fixed_in %s", e.ID, e.FixedIn)
@@ -50,7 +50,7 @@ func TestVulnTableEmbedded(t *testing.T) {
 			t.Errorf("%s must be marked unverified", e.ID)
 		}
 	}
-	if !strings.Contains(vulnNote(), "updated 2026-12-27, 11 entries") {
+	if !strings.Contains(vulnNote(), "updated 2026-12-28, 14 entries") {
 		t.Errorf("vuln note: %s", vulnNote())
 	}
 }

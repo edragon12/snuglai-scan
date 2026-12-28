@@ -595,10 +595,106 @@ func (s *Scanner) lineOf(text, needle string) int {
 	return strings.Count(text[:i], "\n") + 1
 }
 
+func mcpProductForPackage(name string) string {
+	n := strings.ToLower(strings.TrimSpace(name))
+	n = strings.TrimPrefix(n, "@")
+	switch n {
+	case "vibe-kanban":
+		return "vibe-kanban"
+	case "jupyter-mcp-server", "jupyter_mcp_server":
+		return "jupyter-mcp-server"
+	}
+	if strings.Contains(n, "jupyter-mcp-server") {
+		return "jupyter-mcp-server"
+	}
+	return ""
+}
+
+func pinnedMCPVersion(pkg, kind string) (name, ver string) {
+	if pkg == "" {
+		return "", ""
+	}
+	p := pkg
+	if i := strings.Index(p, "=="); i > 0 && kind == "py" {
+		name, ver = p[:i], p[i+2:]
+	} else if i := strings.LastIndex(strings.TrimPrefix(p, "@"), "@"); i > 0 {
+		// LastIndex on the unscoped remainder; restore the leading @ for scoped names.
+		off := 0
+		if strings.HasPrefix(p, "@") {
+			off = 1
+		}
+		name, ver = p[:off+i], p[off+i+1:]
+	} else {
+		return "", ""
+	}
+	if !semverRe.MatchString(ver) {
+		return "", ""
+	}
+	return name, ver
+}
+
+func (s *Scanner) observeMCPPackageVersion(sv srv, pkg, kind string) {
+	if name, ver := pinnedMCPVersion(pkg, kind); ver != "" {
+		if prod := mcpProductForPackage(name); prod != "" {
+			s.observe(prod, ver, "MCP package pin in "+sv.File, false)
+			s.ensureCLIApp(prod, ver, sv.File)
+		}
+	}
+	if baseCmd(sv.Command) != "docker" && baseCmd(sv.Command) != "podman" {
+		return
+	}
+	for _, a := range sv.Args {
+		if !isImage(a) {
+			continue
+		}
+		repo, tag, _ := splitImage(a)
+		def := matchImage(repo)
+		if def == nil || def.Product == "" {
+			continue
+		}
+		if m := semverTag.FindStringSubmatch(tag); m != nil {
+			s.observe(def.Product, m[1], "MCP container image "+repo+":"+tag+" in "+sv.File, false)
+			s.ensureCLIApp(def.Product, m[1], sv.File)
+		}
+		break
+	}
+}
+
+func (s *Scanner) ensureCLIApp(product, version, path string) {
+	for i := range s.rep.Inventory.Apps {
+		if s.rep.Inventory.Apps[i].ID == product || (product == "obsidian-mcp" && s.rep.Inventory.Apps[i].ID == "obsidian-mcp") {
+			if s.rep.Inventory.Apps[i].Version == "" {
+				s.rep.Inventory.Apps[i].Version = version
+			}
+			return
+		}
+	}
+	for _, def := range appDefs {
+		if def.Product != product {
+			continue
+		}
+		s.rep.Inventory.Apps = append(s.rep.Inventory.Apps, model.App{
+			ID: def.ID, Name: def.Name, Kind: def.Kind, Version: version, Paths: []string{path},
+		})
+		title := "AI tool installed: " + def.Name
+		if version != "" {
+			title += " " + version
+		}
+		s.add(model.Finding{
+			Rule: "app." + def.ID, Check: "apps", Severity: model.Info, Title: title, Path: path,
+			Evidence: []string{"kind: " + def.Kind, "found at: " + path},
+			Impact:   "Inventory item. AI tools can send company data to third parties, run code, or expose local services. Confirm this tool is approved for company use.",
+			Fix:      "If the tool is not approved, uninstall it or move it to an approved, centrally managed configuration. Otherwise record it in your asset/AI-use inventory.",
+		})
+		return
+	}
+}
+
 func (s *Scanner) analyzeServer(sv srv) {
 	info := model.MCPServer{Name: sv.Name, Client: sv.Client, Source: sv.File, Transport: "stdio", Command: baseCmd(sv.Command)}
 	pkg, kind := packageSpec(sv.Command, sv.Args)
 	info.Package = pkg
+	s.observeMCPPackageVersion(sv, pkg, kind)
 	if sv.URL != "" {
 		info.Transport = "http"
 		info.URL = sv.URL
