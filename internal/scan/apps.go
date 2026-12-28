@@ -89,6 +89,14 @@ var appDefs = []appDef{
 		"windows": {"~/.config/crush", "~/AppData/Local/crush", "~/AppData/Roaming/npm/crush", "~/AppData/Roaming/npm/crush.cmd", "bin:crush.exe"}}},
 	{ID: "dify", Name: "Dify", Kind: "ai-server", Product: "dify", Paths: map[string][]string{
 		"*": {"~/dify", "~/.dify", "~/src/dify", "~/projects/dify"}}},
+	{ID: "vibe-kanban", Name: "Vibe Kanban", Kind: "agent-cli", Product: "vibe-kanban", Paths: map[string][]string{
+		"*":       {"~/.vibe-kanban", "bin:vibe-kanban"},
+		"windows": {"~/.vibe-kanban", "~/AppData/Roaming/npm/vibe-kanban", "~/AppData/Roaming/npm/vibe-kanban.cmd", "bin:vibe-kanban.exe", "bin:vibe-kanban.cmd"}}},
+	{ID: "jupyter-mcp-server", Name: "jupyter-mcp-server", Kind: "ai-server", Product: "jupyter-mcp-server", Paths: map[string][]string{
+		"*":       {"bin:jupyter-mcp-server", "bin:jupyter-mcp"},
+		"windows": {"bin:jupyter-mcp-server.exe", "bin:jupyter-mcp.exe"}}},
+	{ID: "obsidian-mcp", Name: "Semantic Notes Vault MCP", Kind: "ai-server", Product: "obsidian-mcp", Paths: map[string][]string{
+		"*": {"~/.obsidian"}}},
 }
 
 var plistVer = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>`)
@@ -174,7 +182,7 @@ func (s *Scanner) checkApps() {
 		}
 	}
 	s.collectCLIPackageVersions()
-	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true}
+	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true}
 	for _, o := range s.obs {
 		if !cliProducts[o.Product] || o.Version == "" {
 			continue

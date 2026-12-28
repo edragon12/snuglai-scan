@@ -1,6 +1,6 @@
 {
   "_note": "Curated advisory list maintained by Snuglai. Entries should be verified against vendor advisories before acting. Edit this file and rebuild to update (go:embed).",
-  "updated": "2026-12-27",
+  "updated": "2026-12-28",
   "entries": [
     {
       "id": "OLLAMA-001",
@@ -157,6 +157,49 @@
       "summary": "Dify 1.20.0 and 1.21.0 resolve execution-binding paths in dify-agent without blocking directory traversal (resolve_binding_path in binding_files.py). A remote caller can read files outside the intended binding directory. A public exploit is listed. No fixed upstream release is confirmed yet. NVD/VulDB severity: medium (CVSS 4.0 5.5).",
       "fix": "No upstream fix is confirmed yet. Restrict access to the Dify instance, isolate dify-agent execution bindings from untrusted networks, and watch for a vendor patch. Do not expose the agent binding service beyond localhost or a private network.",
       "source": "CVE record CVE-2026-160079, NVD, and VulDB entries 465338 / CVE-2026-160079 (affected 1.20.0 and 1.21.0; no fixed release listed), checked 2026-12-27",
+      "verified": true
+    },
+    {
+      "id": "VIBEKANBAN-001",
+      "product": "vibe-kanban",
+      "display": "Vibe Kanban",
+      "cve": "CVE-2026-160695",
+      "fixed_in": "0.1.47",
+      "severity": "high",
+      "exposed_severity": "critical",
+      "title": "Vibe Kanban older than 0.1.47: DNS rebinding lets a web page use the local API and run commands (CVE-2026-160695)",
+      "summary": "Before 0.1.47 the Vibe Kanban local API (npm package vibe-kanban) listens on 127.0.0.1 with no authentication. Its Origin check also accepted any request whose Origin matched the Host header. DNS rebinding lets a web page send Host and Origin set to the attacker's domain, then read /api/info and config, list directories, change app config, add MCP servers with attacker-chosen commands, and run commands through the terminal WebSocket. NVD severity: high (CVSS 3.1 8.8).",
+      "fix": "Upgrade Vibe Kanban to 0.1.47 or later (`npx vibe-kanban@latest`, or `npm install -g vibe-kanban@0.1.47`). Until then, stop Vibe Kanban when you are not using it and do not browse untrusted sites while it is running. Keep the server bound to 127.0.0.1.",
+      "source": "CVE record CVE-2026-160695, NVD, and GitHub advisory GHSA-6x2m-grfc-8m6f (BloopAI/vibe-kanban; affected <= 0.1.46, patched 0.1.47), checked 2026-12-28",
+      "verified": true
+    },
+    {
+      "id": "JUPYTERMCP-001",
+      "product": "jupyter-mcp-server",
+      "display": "jupyter-mcp-server",
+      "cve": "CVE-2026-160650",
+      "introduced_in": "0.22.1",
+      "fixed_in": "2.2.6",
+      "severity": "high",
+      "exposed_severity": "high",
+      "title": "jupyter-mcp-server 0.22.1 before 2.2.6: connect_to_jupyter can be pointed at an attacker-controlled Jupyter URL (CVE-2026-160650)",
+      "summary": "From 0.22.1 until 2.2.6 the connect_to_jupyter MCP tool accepts a caller-supplied jupyter_url and jupyter_token and repoints notebook and code-execution traffic at that backend. An attacker who can invoke MCP tools can redirect execution and issue server-side requests. NVD/VulnCheck severity: high (CVSS 3.1 / 4.0 7.1). Releases before 0.22.1 are outside this advisory.",
+      "fix": "Upgrade jupyter-mcp-server to 2.2.6 or later (`pip install -U 'jupyter-mcp-server>=2.2.6'`, `uvx jupyter-mcp-server==2.2.6`, or pull a pinned datalayer/jupyter-mcp-server image at 2.2.6+). Until then, do not enable the jupyter.connect capability, and pin MCP configs to a reviewed version.",
+      "source": "CVE record CVE-2026-160650, NVD, VulnCheck advisory, and GitHub advisory GHSA-rvjm-7hvp-f868 (datalayer/jupyter-mcp-server; NVD range 0.22.1 to < 2.2.6), checked 2026-12-28",
+      "verified": true
+    },
+    {
+      "id": "OBSIDIANMCP-001",
+      "product": "obsidian-mcp",
+      "display": "Semantic Notes Vault MCP",
+      "cve": "CVE-2026-160654",
+      "fixed_in": "0.13.4",
+      "severity": "high",
+      "exposed_severity": "high",
+      "title": "Semantic Notes Vault MCP / Obsidian MCP plugin older than 0.13.4: a crafted .base file can execute JavaScript (CVE-2026-160654)",
+      "summary": "Before 0.13.4 Semantic Notes Vault MCP (Obsidian plugin id semantic-vault-mcp, repository aaronsb/obsidian-mcp-plugin) evaluates filters and formulas in .base files with ExpressionEvaluator.evaluate(). A crafted .base file in a shared or synced vault can bypass assertNoForbiddenAccess() with non-literal computed property keys and execute JavaScript with Node.js access when an MCP client queries it through the bases tool. NVD severity: high (CVSS 4.0 8.5).",
+      "fix": "Upgrade Semantic Notes Vault MCP to 0.13.4 or later in every vault (Obsidian Settings > Community plugins, or replace the plugin folder with the 0.13.4 release). Until then, turn off the bases tool in the plugin's tool visibility settings and do not open untrusted shared vaults.",
+      "source": "CVE record CVE-2026-160654, NVD, VulnCheck advisory, GitHub advisory GHSA-rwr2-vgcx-4cg9, and plugin manifest id semantic-vault-mcp (aaronsb/obsidian-mcp-plugin 0.13.4), checked 2026-12-28",
       "verified": true
     }
   ]

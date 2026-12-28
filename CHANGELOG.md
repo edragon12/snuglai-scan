@@ -6,6 +6,9 @@ All notable changes to `snuglai-scan` are documented here.
 
 ### Added
 
+- Vulnerability-table entries and version checks for Vibe Kanban `< 0.1.47` (`CVE-2026-160695`), jupyter-mcp-server `>= 0.22.1` and `< 2.2.6` (`CVE-2026-160650`), and Semantic Notes Vault MCP / Obsidian MCP plugin `< 0.13.4` (`CVE-2026-160654`).
+- Detection of those products from npm/npx/Homebrew/cargo metadata, Python dist-info / uv / pipx installs, pinned MCP package specs, Docker/compose image tags, and Obsidian vault plugin manifests (`semantic-vault-mcp`).
+- A non-destructive Vibe Kanban Host/Origin check (`service.vibe-kanban-host-origin`) that sends a loopback GET `/api/info` with a rebound Host and matching Origin. The probe never opens the terminal WebSocket or writes config, and `--no-probe` skips it.
 - Vulnerability-table entries and version checks for Magnitude CLI `< 0.1.4` (`CVE-2026-160023`), ai-jail `>= 3.8.0` and `< 3.10.2` (`CVE-2026-160020`), and llm-d-router `>= 0.4.0` and `<= 1.1.0` (`CVE-2026-160128`).
 - Vulnerability-table entries and version checks for Charmbracelet Crush `< 1.2.0` (`CVE-2026-160396`) and Dify `1.20.0` / `1.21.0` (`CVE-2026-160079`). Dify has no confirmed upstream fix yet; the matcher accepts an exact `affected` version list.
 - Detection of the unpatched dots.ocr batch Gradio demo (`CVE-2026-160205`) from listening-process command lines, flagged Critical when the demo is reachable beyond localhost. Identification probes stay on `127.0.0.1` and are skipped by `--no-probe`.

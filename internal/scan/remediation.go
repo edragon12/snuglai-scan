@@ -98,6 +98,13 @@ func (s *Scanner) remediationFor(f *model.Finding) []string {
 			"Update the tool that loads models (Ollama, LM Studio, llama.cpp, Jan, GPT4All) so known loader bugs are fixed.",
 			"Run snuglai-scan again to confirm.",
 		}
+	case r == "service.vibe-kanban-host-origin":
+		return []string{
+			"Confirm the finding with a loopback-only check: `curl -s -D - -o /dev/null -H \"Host: vk-rebind.snuglai-scan.invalid\" -H \"Origin: http://vk-rebind.snuglai-scan.invalid\" http://127.0.0.1:<port>/api/info`. A 200 response means the rebound Host was accepted; 0.1.47 and later answer 403.",
+			"Upgrade Vibe Kanban to 0.1.47 or later: `npx vibe-kanban@latest` or `npm install -g vibe-kanban@0.1.47`.",
+			"Keep the server bound to 127.0.0.1 and stop it when you are not using it.",
+			"Until it is upgraded, avoid untrusted websites: DNS rebinding can make a page send Host and Origin set to the attacker's domain.",
+		}
 	case r == "service.origin-null-cors":
 		return []string{
 			"Confirm the finding with a loopback-only check: `curl -s -D - -o /dev/null -H \"Origin: null\" http://127.0.0.1:<port>/health` and look for `Access-Control-Allow-Origin: null`.",
@@ -638,6 +645,26 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 			"If you installed with Go: `go install github.com/charmbracelet/crush@v" + fixed + "` (or newer).",
 			"Check the result: `crush --version` should print " + fixed + " or newer.",
 			"Until the upgrade is done, do not open untrusted repositories in Crush; a crafted filename can turn auto-approved `git grep` into command execution.",
+		}
+	case strings.HasPrefix(id, "VIBEKANBAN"):
+		up = []string{
+			"Upgrade Vibe Kanban to " + fixed + " or later: `npx vibe-kanban@latest`, or `npm install -g vibe-kanban@" + fixed + "`.",
+			"If you installed a standalone binary or Homebrew formula, replace it with the " + fixed + "+ release.",
+			"Restart Vibe Kanban and confirm the version is " + fixed + " or newer.",
+			"Until the upgrade is done, stop Vibe Kanban when you are not using it and do not browse untrusted sites while the local API is running.",
+		}
+	case strings.HasPrefix(id, "JUPYTERMCP"):
+		up = []string{
+			"Upgrade jupyter-mcp-server to " + fixed + " or later: `pip install -U 'jupyter-mcp-server>=" + fixed + "'`, `uvx jupyter-mcp-server==" + fixed + "`, or pin the MCP config to that version.",
+			"Docker: pull a pinned `datalayer/jupyter-mcp-server:" + fixed + "` (or newer) image and recreate the container.",
+			"Until the upgrade is done, leave the `jupyter.connect` capability off so `connect_to_jupyter` cannot repoint the backend.",
+			"Check the result: `pip show jupyter-mcp-server` (or the image tag / MCP pin) should show " + fixed + " or newer.",
+		}
+	case strings.HasPrefix(id, "OBSIDIANMCP"):
+		up = []string{
+			"Upgrade Semantic Notes Vault MCP to " + fixed + " or later in every vault: Obsidian Settings > Community plugins, or replace `.obsidian/plugins/semantic-vault-mcp` with the " + fixed + " release from aaronsb/obsidian-mcp-plugin.",
+			"Confirm `manifest.json` in that plugin folder shows version " + fixed + " or newer, then reload Obsidian.",
+			"Until the upgrade is done, turn off the `bases` tool in the plugin's tool visibility settings and do not open untrusted shared or synced vaults.",
 		}
 	case strings.HasPrefix(id, "DIFY"):
 		up = []string{
