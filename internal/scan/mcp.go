@@ -603,9 +603,44 @@ func mcpProductForPackage(name string) string {
 		return "vibe-kanban"
 	case "jupyter-mcp-server", "jupyter_mcp_server":
 		return "jupyter-mcp-server"
+	case "mcp-http-server", "agent-infra/mcp-server-commands", "agent-infra/mcp-server-filesystem":
+		return "ui-tars-mcp"
+	case "modelcontextprotocol/sdk":
+		return "mcp-typescript-sdk"
+	case "gongrzhe/server-gmail-autoauth-mcp":
+		return "gmail-mcp"
 	}
 	if strings.Contains(n, "jupyter-mcp-server") {
 		return "jupyter-mcp-server"
+	}
+	return ""
+}
+
+func mcpNamedPackageIn(blob string) string {
+	low := strings.ToLower(blob)
+	for _, name := range []string{
+		"@agent-infra/mcp-server-commands",
+		"@agent-infra/mcp-server-filesystem",
+		"@gongrzhe/server-gmail-autoauth-mcp",
+		"@modelcontextprotocol/sdk",
+		"mcp-http-server",
+	} {
+		if strings.Contains(low, name) {
+			return name
+		}
+	}
+	return ""
+}
+
+// unpinnedMCPVersion is used when an MCP config names a package with no version
+// pin. UI-TARS packages have no patched npm release, so any launch is affected.
+// Gmail MCP has no patched release either; the current published line is 1.1.11.
+func unpinnedMCPVersion(product string) string {
+	switch product {
+	case "ui-tars-mcp":
+		return "unpinned"
+	case "gmail-mcp":
+		return "1.1.11"
 	}
 	return ""
 }
@@ -633,10 +668,29 @@ func pinnedMCPVersion(pkg, kind string) (name, ver string) {
 	return name, ver
 }
 
+func mcpPackageName(pkg, kind string) string {
+	if name, _ := pinnedMCPVersion(pkg, kind); name != "" {
+		return name
+	}
+	return strings.TrimSpace(pkg)
+}
+
 func (s *Scanner) observeMCPPackageVersion(sv srv, pkg, kind string) {
-	if name, ver := pinnedMCPVersion(pkg, kind); ver != "" {
-		if prod := mcpProductForPackage(name); prod != "" {
-			s.observe(prod, ver, "MCP package pin in "+sv.File, false)
+	name := mcpPackageName(pkg, kind)
+	if name == "" {
+		name = mcpNamedPackageIn(sv.Command + " " + strings.Join(sv.Args, " "))
+	}
+	if prod := mcpProductForPackage(name); prod != "" {
+		_, ver := pinnedMCPVersion(pkg, kind)
+		if ver == "" {
+			ver = unpinnedMCPVersion(prod)
+		}
+		if ver != "" {
+			src := "MCP package pin in " + sv.File
+			if !isPinned(pkg, kind) {
+				src = "MCP package (unpinned) in " + sv.File
+			}
+			s.observe(prod, ver, src, false)
 			s.ensureCLIApp(prod, ver, sv.File)
 		}
 	}

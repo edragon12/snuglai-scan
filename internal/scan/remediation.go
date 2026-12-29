@@ -548,6 +548,13 @@ func (s *Scanner) fixService(f *model.Finding) []string {
 			vpn,
 			verify,
 		}
+	case "ui-tars-mcp":
+		return []string{
+			"Stop the UI-TARS MCP HTTP server, or restart it bound to localhost only.",
+			"Bind the listener to `127.0.0.1` and require Host and Origin checks. Do not publish the port on a LAN, VPN, or the internet.",
+			"Remove `mcp-http-server`, `@agent-infra/mcp-server-commands`, and `@agent-infra/mcp-server-filesystem` if unused. No patched npm release is published (CVE-2026-81735).",
+			verify,
+		}
 	case "dots-ocr-batch":
 		return []string{
 			"Stop the dots.ocr batch Gradio demo, or restart it bound to localhost only.",
@@ -673,6 +680,34 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 			"Isolate `dify-agent` execution bindings from untrusted callers and from the host filesystem as far as the deployment allows.",
 			"Watch the Dify releases and advisories for a vendor patch, then upgrade every Dify image (api, web, agent backend) together.",
 		}
+	case strings.HasPrefix(id, "UITARS"):
+		up = []string{
+			"Remove the packages if unused: `npm uninstall -g mcp-http-server @agent-infra/mcp-server-commands @agent-infra/mcp-server-filesystem`.",
+			"If a server must stay, bind it to `127.0.0.1` only and require Host and Origin checks. Do not listen on `0.0.0.0` or `::`.",
+			"Remove matching MCP client entries (Claude Desktop, Cursor, and project `.mcp.json` files) that launch these packages.",
+			"No patched npm release is published for CVE-2026-81735 or GHSA-h392-jwjc-v348. Do not wait on a version bump.",
+		}
+	case strings.HasPrefix(id, "MCPSDK"):
+		up = []string{
+			"On the 1.x line, upgrade `@modelcontextprotocol/sdk` to 1.30.1 or later: `npm install @modelcontextprotocol/sdk@1.30.1`.",
+			"On the 2.x line, upgrade to 2.1.0 or later: `npm install @modelcontextprotocol/sdk@2.1.0`.",
+			"Rebuild or restart any MCP server that bundles the SDK, then confirm `node -p \"require('@modelcontextprotocol/sdk/package.json').version\"` in that project.",
+			"Until the upgrade is done, keep the MCP HTTP listener on `127.0.0.1` and off untrusted networks.",
+		}
+	case strings.HasPrefix(id, "GMAILMCP"):
+		up = []string{
+			"Disable or remove `@gongrzhe/server-gmail-autoauth-mcp` from MCP client configs (Claude Desktop, Cursor, `.mcp.json`) until a patched npm release exists.",
+			"If it must stay, do not call `download_attachment` on mail from untrusted senders.",
+			"Uninstall the global package if present: `npm uninstall -g @gongrzhe/server-gmail-autoauth-mcp`.",
+			"No patched npm release is published for CVE-2026-161558. Do not wait on a version bump.",
+		}
+	case strings.HasPrefix(id, "ADALFLOW"):
+		up = []string{
+			"Uninstall the affected packages: `pip uninstall -y adalflow adalflow-runtime adalflow-common`.",
+			"If you still need AdalFlow, pin the last clean release: `pip install 'adalflow==1.1.4'` or a later clean release after the incident is closed.",
+			"Rotate every credential that was present on this machine while the backdoored package was installed: cloud keys, API keys, tokens, and session cookies.",
+			"Check shell history, CI logs, and outbound connections for unexpected uploads after 24 Dec 2026.",
+		}
 	default:
 		up = []string{"Upgrade to " + fixed + " or later using the vendor's instructions: " + f.Fix}
 	}
@@ -681,6 +716,11 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 	if strings.HasPrefix(id, "DIFY") {
 		steps = append(steps,
 			"Re-run snuglai-scan after you isolate the instance; the finding remains until the detected version is no longer 1.20.0 or 1.21.0.")
+		return steps
+	}
+	if strings.HasPrefix(id, "UITARS") || strings.HasPrefix(id, "GMAILMCP") || strings.HasPrefix(id, "ADALFLOW") {
+		steps = append(steps,
+			"Re-run snuglai-scan after removal or isolation; the finding remains while the affected package is still installed.")
 		return steps
 	}
 	steps = append(steps,

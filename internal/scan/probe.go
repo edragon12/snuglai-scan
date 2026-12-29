@@ -209,6 +209,17 @@ func (p *prober) probeOne(id string) (ProbeResult, bool) {
 		if c, b := p.get("/api/info"); c > 0 && vibeKanbanBody(b) {
 			return ok(vibeKanbanVersion(b))
 		}
+	case "ui-tars-mcp":
+		// Identification only: GET, never POST, never a tools/call.
+		if c, b := p.get("/"); c > 0 && uiTARSMCPBody(b) {
+			return ok("")
+		}
+		if c, b := p.get("/mcp"); c > 0 && uiTARSMCPBody(b) {
+			return ok("")
+		}
+		if c, b := p.get("/sse"); c > 0 && uiTARSMCPBody(b) {
+			return ok("")
+		}
 	}
 	return ProbeResult{}, false
 }

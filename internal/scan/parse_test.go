@@ -27,18 +27,22 @@ func TestVersionLess(t *testing.T) {
 
 func TestVulnTableEmbedded(t *testing.T) {
 	tb := loadVulns()
-	if tb.Updated != "2026-12-28" || len(tb.Entries) != 14 {
+	if tb.Updated != "2026-12-29" || len(tb.Entries) != 21 {
 		t.Fatalf("updated=%q entries=%d", tb.Updated, len(tb.Entries))
 	}
-	want := map[string]string{"OLLAMA-001": "0.35.0", "OPENWEBUI-001": "0.11.4", "LANGFLOW-001": "1.13.0", "OPENWEBUI-002": "0.12.0", "LITELLM-001": "1.103.0", "LITELLM-002": "1.110.2", "MAGNITUDE-001": "0.1.4", "AIJAIL-001": "3.10.2", "LLMDROUTER-001": "1.1.1", "CRUSH-001": "1.2.0", "DIFY-001": "", "VIBEKANBAN-001": "0.1.47", "JUPYTERMCP-001": "2.2.6", "OBSIDIANMCP-001": "0.13.4"}
-	verified := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true, "CRUSH-001": true, "DIFY-001": true, "VIBEKANBAN-001": true, "JUPYTERMCP-001": true, "OBSIDIANMCP-001": true}
-	needGHSA := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true, "VIBEKANBAN-001": true, "JUPYTERMCP-001": true, "OBSIDIANMCP-001": true}
+	want := map[string]string{"OLLAMA-001": "0.35.0", "OPENWEBUI-001": "0.11.4", "LANGFLOW-001": "1.13.0", "OPENWEBUI-002": "0.12.0", "LITELLM-001": "1.103.0", "LITELLM-002": "1.110.2", "MAGNITUDE-001": "0.1.4", "AIJAIL-001": "3.10.2", "LLMDROUTER-001": "1.1.1", "CRUSH-001": "1.2.0", "DIFY-001": "", "VIBEKANBAN-001": "0.1.47", "JUPYTERMCP-001": "2.2.6", "OBSIDIANMCP-001": "0.13.4", "UITARS-001": "", "MCPSDK-001": "1.30.1", "MCPSDK-002": "2.1.0", "GMAILMCP-001": "", "ADALFLOW-001": "1.1.14", "ADALFLOWRT-001": "", "ADALFLOWCM-001": ""}
+	verified := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true, "CRUSH-001": true, "DIFY-001": true, "VIBEKANBAN-001": true, "JUPYTERMCP-001": true, "OBSIDIANMCP-001": true, "UITARS-001": true, "MCPSDK-001": true, "MCPSDK-002": true, "GMAILMCP-001": true, "ADALFLOW-001": true, "ADALFLOWRT-001": true, "ADALFLOWCM-001": true}
+	needGHSA := map[string]bool{"OPENWEBUI-002": true, "LITELLM-001": true, "LITELLM-002": true, "MAGNITUDE-001": true, "AIJAIL-001": true, "LLMDROUTER-001": true, "VIBEKANBAN-001": true, "JUPYTERMCP-001": true, "OBSIDIANMCP-001": true, "UITARS-001": true}
+	noCVE := map[string]bool{"ADALFLOW-001": true, "ADALFLOWRT-001": true, "ADALFLOWCM-001": true}
 	for _, e := range tb.Entries {
 		if want[e.ID] != e.FixedIn {
 			t.Errorf("%s fixed_in %s", e.ID, e.FixedIn)
 		}
 		if verified[e.ID] {
-			if !e.Verified || !strings.HasPrefix(e.CVE, "CVE-2026-") {
+			if !e.Verified {
+				t.Errorf("%s should be verified: %+v", e.ID, e)
+			}
+			if !noCVE[e.ID] && !strings.HasPrefix(e.CVE, "CVE-2026-") {
 				t.Errorf("%s should be verified with CVE: %+v", e.ID, e)
 			}
 			if needGHSA[e.ID] && !strings.Contains(e.Source, "GHSA-") {
@@ -50,7 +54,7 @@ func TestVulnTableEmbedded(t *testing.T) {
 			t.Errorf("%s must be marked unverified", e.ID)
 		}
 	}
-	if !strings.Contains(vulnNote(), "updated 2026-12-28, 14 entries") {
+	if !strings.Contains(vulnNote(), "updated 2026-12-29, 21 entries") {
 		t.Errorf("vuln note: %s", vulnNote())
 	}
 }

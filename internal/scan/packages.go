@@ -40,6 +40,49 @@ func (s *Scanner) collectCLIPackageVersions() {
 	s.observePythonTool("jupyter_mcp_server", "jupyter-mcp-server")
 	s.observeJupyterMCPCheckout()
 	s.observeObsidianMCPPlugins()
+	s.observeNpmPackage("mcp-http-server", "ui-tars-mcp")
+	s.observeNpmPackage("@agent-infra/mcp-server-commands", "ui-tars-mcp")
+	s.observeNpmPackage("@agent-infra/mcp-server-filesystem", "ui-tars-mcp")
+	s.observeNpxPackage("mcp-http-server", "ui-tars-mcp")
+	s.observeNpxPackage("@agent-infra/mcp-server-commands", "ui-tars-mcp")
+	s.observeNpxPackage("@agent-infra/mcp-server-filesystem", "ui-tars-mcp")
+	s.observeNpmPackage("@modelcontextprotocol/sdk", "mcp-typescript-sdk")
+	s.observeNpxPackage("@modelcontextprotocol/sdk", "mcp-typescript-sdk")
+	s.observeNpmPackage("@gongrzhe/server-gmail-autoauth-mcp", "gmail-mcp")
+	s.observeNpxPackage("@gongrzhe/server-gmail-autoauth-mcp", "gmail-mcp")
+	s.observePythonTool("adalflow", "adalflow")
+	s.observePythonTool("adalflow-runtime", "adalflow-runtime")
+	s.observePythonTool("adalflow_runtime", "adalflow-runtime")
+	s.observePythonTool("adalflow-common", "adalflow-common")
+	s.observePythonTool("adalflow_common", "adalflow-common")
+}
+
+// projectNodeModulePkgs are packages the home walk inspects inside a node_modules
+// directory without recursing into that tree.
+var projectNodeModulePkgs = []struct{ pkg, product string }{
+	{"mcp-http-server", "ui-tars-mcp"},
+	{"@agent-infra/mcp-server-commands", "ui-tars-mcp"},
+	{"@agent-infra/mcp-server-filesystem", "ui-tars-mcp"},
+	{"@modelcontextprotocol/sdk", "mcp-typescript-sdk"},
+	{"@gongrzhe/server-gmail-autoauth-mcp", "gmail-mcp"},
+}
+
+func (s *Scanner) observeProjectNodeModules(dir string) {
+	for _, item := range projectNodeModulePkgs {
+		p := filepath.Join(dir, filepath.FromSlash(item.pkg), "package.json")
+		b, err := os.ReadFile(p)
+		if err != nil || len(b) > 1<<20 {
+			continue
+		}
+		var meta npmPackageJSON
+		if json.Unmarshal(b, &meta) != nil || meta.Version == "" {
+			continue
+		}
+		if meta.Name != "" && meta.Name != item.pkg {
+			continue
+		}
+		s.observe(item.product, meta.Version, "npm package in "+s.display(p), false)
+	}
 }
 
 func (s *Scanner) observeMagnitudeInstall() {
