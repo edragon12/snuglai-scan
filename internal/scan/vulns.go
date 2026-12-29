@@ -21,7 +21,9 @@ type vulnEntry struct {
 	CVE             string   `json:"cve"`
 	IntroducedIn    string   `json:"introduced_in,omitempty"` // first affected version; empty = any version below FixedIn
 	FixedIn         string   `json:"fixed_in"`
-	Affected        []string `json:"affected,omitempty"` // exact affected versions; used when no fixed release exists
+	Affected        []string `json:"affected,omitempty"`    // exact affected versions; used when no fixed release exists
+	AnyVersion      bool     `json:"any_version,omitempty"` // every installed version is affected (no patched release)
+	GHSA            string   `json:"ghsa,omitempty"`
 	Severity        string   `json:"severity"`
 	ExposedSeverity string   `json:"exposed_severity"`
 	Title           string   `json:"title"`
@@ -141,7 +143,9 @@ func (s *Scanner) checkVersions() {
 			if e.IntroducedIn != "" {
 				detected = fmt.Sprintf("%s version %s detected (affected from %s, fixed in %s)", e.Display, o.Version, e.IntroducedIn, e.FixedIn)
 			}
-			if len(e.Affected) > 0 {
+			if e.AnyVersion {
+				detected = fmt.Sprintf("%s version %s detected (every installed version is affected; no patched release is published)", e.Display, o.Version)
+			} else if len(e.Affected) > 0 {
 				detected = fmt.Sprintf("%s version %s detected (affected versions %s", e.Display, o.Version, strings.Join(e.Affected, ", "))
 				if e.FixedIn == "" {
 					detected += "; no upstream fix confirmed yet)"
@@ -165,7 +169,10 @@ func (s *Scanner) checkVersions() {
 				Key: "vuln|" + e.ID + "|" + o.Version,
 			}
 			if e.CVE != "" {
-				f.Refs = []string{e.CVE}
+				f.Refs = append(f.Refs, e.CVE)
+			}
+			if e.GHSA != "" {
+				f.Refs = append(f.Refs, e.GHSA)
 			}
 			s.add(f)
 		}
@@ -175,8 +182,15 @@ func (s *Scanner) checkVersions() {
 // versionAffected reports whether ver is inside the advisory range:
 // introduced_in <= ver < fixed_in. Missing introduced_in means every version below fixed_in.
 // When Affected lists exact versions, only those versions match (used when no fix is published).
+// AnyVersion matches every non-empty observation, including an unpinned MCP spec.
 func versionAffected(ver string, e vulnEntry) bool {
-	if ver == "" || len(ParseVersion(ver)) == 0 {
+	if ver == "" {
+		return false
+	}
+	if e.AnyVersion {
+		return true
+	}
+	if len(ParseVersion(ver)) == 0 {
 		return false
 	}
 	if len(e.Affected) > 0 {

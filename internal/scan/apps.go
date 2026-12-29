@@ -97,6 +97,15 @@ var appDefs = []appDef{
 		"windows": {"bin:jupyter-mcp-server.exe", "bin:jupyter-mcp.exe"}}},
 	{ID: "obsidian-mcp", Name: "Semantic Notes Vault MCP", Kind: "ai-server", Product: "obsidian-mcp", Paths: map[string][]string{
 		"*": {"~/.obsidian"}}},
+	{ID: "ui-tars-mcp", Name: "ByteDance UI-TARS MCP HTTP servers", Kind: "ai-server", Product: "ui-tars-mcp", Paths: map[string][]string{
+		"*":       {"bin:mcp-http-server"},
+		"windows": {"bin:mcp-http-server.cmd", "bin:mcp-http-server.exe"}}},
+	{ID: "mcp-typescript-sdk", Name: "MCP TypeScript SDK", Kind: "ai-server", Product: "mcp-typescript-sdk"},
+	{ID: "gmail-mcp", Name: "Gmail MCP Server", Kind: "ai-server", Product: "gmail-mcp"},
+	{ID: "adalflow", Name: "AdalFlow", Kind: "ai-server", Product: "adalflow", Paths: map[string][]string{
+		"*": {"bin:adalflow"}}},
+	{ID: "adalflow-runtime", Name: "adalflow-runtime", Kind: "ai-server", Product: "adalflow-runtime"},
+	{ID: "adalflow-common", Name: "adalflow-common", Kind: "ai-server", Product: "adalflow-common"},
 }
 
 var plistVer = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>`)
@@ -182,7 +191,7 @@ func (s *Scanner) checkApps() {
 		}
 	}
 	s.collectCLIPackageVersions()
-	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true}
+	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true, "ui-tars-mcp": true, "mcp-typescript-sdk": true, "gmail-mcp": true, "adalflow": true, "adalflow-runtime": true, "adalflow-common": true}
 	for _, o := range s.obs {
 		if !cliProducts[o.Product] || o.Version == "" {
 			continue

@@ -6,6 +6,9 @@ All notable changes to `snuglai-scan` are documented here.
 
 ### Added
 
+- Vulnerability-table entries and version checks for ByteDance UI-TARS MCP packages `mcp-http-server`, `@agent-infra/mcp-server-commands`, and `@agent-infra/mcp-server-filesystem` (any installed version; `CVE-2026-81735` and `GHSA-h392-jwjc-v348`), MCP TypeScript SDK `@modelcontextprotocol/sdk` `>= 1.10.0` and `< 1.30.1` or `>= 2.0.0` and `< 2.1.0` (`CVE-2026-160880`), Gmail MCP Server `@gongrzhe/server-gmail-autoauth-mcp` `1.1.10` / `1.1.11` (`CVE-2026-161558`), and AdalFlow `1.1.5` through `1.1.13` plus any installed `adalflow-runtime` or `adalflow-common`.
+- Detection of those packages from global npm installs, the npx cache, project `node_modules` trees already reached by the home walk (without recursing into `node_modules`), pinned and unpinned MCP client configs, and Python dist-info / uv / pipx metadata.
+- Detection of a UI-TARS / Agent Infra MCP HTTP listener from the process command line, flagged Critical when bound beyond localhost. An optional loopback GET may confirm identity; it never POSTs or runs a command, and `--no-probe` skips it.
 - Vulnerability-table entries and version checks for Vibe Kanban `< 0.1.47` (`CVE-2026-160695`), jupyter-mcp-server `>= 0.22.1` and `< 2.2.6` (`CVE-2026-160650`), and Semantic Notes Vault MCP / Obsidian MCP plugin `< 0.13.4` (`CVE-2026-160654`).
 - Detection of those products from npm/npx/Homebrew/cargo metadata, Python dist-info / uv / pipx installs, pinned MCP package specs, Docker/compose image tags, and Obsidian vault plugin manifests (`semantic-vault-mcp`).
 - A non-destructive Vibe Kanban Host/Origin check (`service.vibe-kanban-host-origin`) that sends a loopback GET `/api/info` with a rebound Host and matching Origin. The probe never opens the terminal WebSocket or writes config, and `--no-probe` skips it.

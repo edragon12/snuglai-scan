@@ -379,6 +379,9 @@ var distRe = map[string]string{
 	"litellm": "litellm", "vllm": "vllm",
 	"dify": "dify", "dify-api": "dify", "dify_api": "dify",
 	"jupyter_mcp_server": "jupyter-mcp-server", "jupyter-mcp-server": "jupyter-mcp-server",
+	"adalflow":         "adalflow",
+	"adalflow-runtime": "adalflow-runtime", "adalflow_runtime": "adalflow-runtime",
+	"adalflow-common": "adalflow-common", "adalflow_common": "adalflow-common",
 }
 
 const maxWalkEntries = 400000
@@ -427,6 +430,12 @@ func (s *Scanner) doWalk() {
 		if d.IsDir() {
 			if p == root {
 				return nil
+			}
+			if name == "node_modules" {
+				if s.guardDir(p) {
+					s.observeProjectNodeModules(p)
+				}
+				return fs.SkipDir
 			}
 			if skipDirs[name] || strings.HasSuffix(name, ".app") {
 				return fs.SkipDir
