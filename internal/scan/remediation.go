@@ -555,6 +555,13 @@ func (s *Scanner) fixService(f *model.Finding) []string {
 			"Remove `mcp-http-server`, `@agent-infra/mcp-server-commands`, and `@agent-infra/mcp-server-filesystem` if unused. No patched npm release is published (CVE-2026-81735).",
 			verify,
 		}
+	case "pulumi-mcp":
+		return []string{
+			"Stop the Pulumi MCP HTTP server, or restart it bound to localhost only.",
+			"Upgrade `@pulumi/mcp-server` to 0.3.0 or later. Prefer stdio transport. If HTTP must stay, bind to `127.0.0.1`.",
+			"If the HTTP listener was reachable beyond localhost, rotate the Pulumi access token and any cloud credentials the server process could use.",
+			verify,
+		}
 	case "dots-ocr-batch":
 		return []string{
 			"Stop the dots.ocr batch Gradio demo, or restart it bound to localhost only.",
@@ -701,6 +708,20 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 			"Uninstall the global package if present: `npm uninstall -g @gongrzhe/server-gmail-autoauth-mcp`.",
 			"No patched npm release is published for CVE-2026-161558. Do not wait on a version bump.",
 		}
+	case strings.HasPrefix(id, "PULUMIMCP"):
+		up = []string{
+			"Upgrade `@pulumi/mcp-server` to " + fixed + " or later: `npm install -g @pulumi/mcp-server@" + fixed + "`, or pin the MCP client config to that version.",
+			"Prefer stdio transport (`npx @pulumi/mcp-server@" + fixed + " stdio`). If HTTP must stay, bind to `127.0.0.1` and do not listen on `0.0.0.0` or `::`.",
+			"If a vulnerable HTTP listener was reachable beyond localhost, rotate the Pulumi access token and any cloud credentials the server process could use.",
+			"Check the result: the installed package or MCP pin should show " + fixed + " or newer.",
+		}
+	case strings.HasPrefix(id, "BENTOML"):
+		up = []string{
+			"Only build or containerize Bentos you trust. Do not run `bentoml containerize` or `docker build` on archives from untrusted sources.",
+			"No upstream fix is confirmed yet for CVE-2026-162155, CVE-2026-162157, or CVE-2026-162158. PyPI latest is 1.4.40, which is still inside the affected ranges.",
+			"Upgrade BentoML once a fixed release is published. Do not treat 1.4.40 or any later unpublished version as a confirmed fix.",
+			"Until then, keep untrusted Bento archives off build hosts that hold registry, cloud, or CI secrets.",
+		}
 	case strings.HasPrefix(id, "ADALFLOW"):
 		up = []string{
 			"Uninstall the affected packages: `pip uninstall -y adalflow adalflow-runtime adalflow-common`.",
@@ -716,6 +737,11 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 	if strings.HasPrefix(id, "DIFY") {
 		steps = append(steps,
 			"Re-run snuglai-scan after you isolate the instance; the finding remains until the detected version is no longer 1.20.0 or 1.21.0.")
+		return steps
+	}
+	if strings.HasPrefix(id, "BENTOML") {
+		steps = append(steps,
+			"Re-run snuglai-scan after you stop building untrusted Bentos or after a confirmed fixed release is installed; the finding remains while an affected version is still installed.")
 		return steps
 	}
 	if strings.HasPrefix(id, "UITARS") || strings.HasPrefix(id, "GMAILMCP") || strings.HasPrefix(id, "ADALFLOW") {

@@ -12,11 +12,12 @@
 
 ## What it checks
 
-- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Charmbracelet Crush, Dify, Vibe Kanban, jupyter-mcp-server, Semantic Notes Vault MCP, ByteDance UI-TARS MCP servers, MCP TypeScript SDK, Gmail MCP Server, AdalFlow, Copilot/Continue/Cline, browser AI extensions, and more)
+- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Charmbracelet Crush, Dify, Vibe Kanban, jupyter-mcp-server, Semantic Notes Vault MCP, ByteDance UI-TARS MCP servers, MCP TypeScript SDK, Gmail MCP Server, AdalFlow, Pulumi MCP Server, BentoML, Copilot/Continue/Cline, browser AI extensions, and more)
 - **Local AI services** that are listening, and whether they are reachable beyond localhost
 - **Origin: null CORS reflection** on already-discovered local AI HTTP services (loopback GET only; `--no-probe` disables it)
 - **Vibe Kanban Host/Origin DNS-rebinding check** on a discovered local Vibe Kanban API (loopback GET only; `--no-probe` disables it)
 - **UI-TARS MCP HTTP listener exposure** when a detected UI-TARS / Agent Infra MCP server is bound beyond localhost (identification from the process/command line; optional loopback GET; `--no-probe` disables the probe)
+- **Pulumi MCP HTTP listener exposure** when a detected Pulumi MCP server is bound beyond localhost and the installed or pinned version is still affected (same listener aggregation as the UI-TARS check; optional loopback GET; `--no-probe` disables the probe)
 - **Known-vulnerable versions** of local AI tools, using a curated advisory table (`internal/scan/vulns.json`)
 - **AI API keys and cloud credentials in plaintext** (dotfiles, shell history, `.env` files, AI-tool transcripts, AWS/GCP/GitHub credentials)
 - **Risky MCP server configurations** and tool descriptions (tool poisoning, sensitive-file references)
@@ -241,6 +242,7 @@ The CLI checks one computer at a time. For an audit across every laptop and serv
 - Known-vulnerability checks for Charmbracelet Crush (`CVE-2026-160396`) and Dify 1.20.0 / 1.21.0 (`CVE-2026-160079`), plus detection of an exposed dots.ocr batch Gradio demo (`CVE-2026-160205`).
 - Known-vulnerability checks for Vibe Kanban (`CVE-2026-160695`), jupyter-mcp-server (`CVE-2026-160650`), and Semantic Notes Vault MCP (`CVE-2026-160654`). A loopback Host/Origin probe flags a Vibe Kanban API that still accepts a DNS-rebinding Host; `--no-probe` skips it.
 - Known-vulnerability checks for ByteDance UI-TARS MCP servers (`CVE-2026-81735`, `GHSA-h392-jwjc-v348`), MCP TypeScript SDK (`CVE-2026-160880`), Gmail MCP Server (`CVE-2026-161558`), and the AdalFlow PyPI supply-chain backdoor. A UI-TARS MCP HTTP listener bound beyond localhost is flagged Critical; `--no-probe` skips the optional loopback identification GET.
+- Known-vulnerability checks for Pulumi MCP Server (`CVE-2026-82515`, `CVE-2026-82516`) and BentoML Dockerfile injection (`CVE-2026-162155`, `CVE-2026-162157`, `CVE-2026-162158`). A Pulumi MCP HTTP listener bound beyond localhost is flagged Critical when the version is still affected; `--no-probe` skips the optional loopback identification GET. BentoML findings apply when building or containerizing an untrusted Bento; no fixed release is confirmed.
 
 ## What's new in 0.3.0
 

@@ -21,8 +21,9 @@ type vulnEntry struct {
 	CVE             string   `json:"cve"`
 	IntroducedIn    string   `json:"introduced_in,omitempty"` // first affected version; empty = any version below FixedIn
 	FixedIn         string   `json:"fixed_in"`
-	Affected        []string `json:"affected,omitempty"`    // exact affected versions; used when no fixed release exists
-	AnyVersion      bool     `json:"any_version,omitempty"` // every installed version is affected (no patched release)
+	LastAffected    string   `json:"last_affected,omitempty"` // inclusive last affected version; used when no fixed release is confirmed
+	Affected        []string `json:"affected,omitempty"`      // exact affected versions; used when no fixed release exists
+	AnyVersion      bool     `json:"any_version,omitempty"`   // every installed version is affected (no patched release)
 	GHSA            string   `json:"ghsa,omitempty"`
 	Severity        string   `json:"severity"`
 	ExposedSeverity string   `json:"exposed_severity"`
@@ -152,6 +153,12 @@ func (s *Scanner) checkVersions() {
 				} else {
 					detected += "; fixed in " + e.FixedIn + ")"
 				}
+			} else if e.LastAffected != "" {
+				if e.IntroducedIn != "" {
+					detected = fmt.Sprintf("%s version %s detected (affected from %s through %s; no upstream fix confirmed yet)", e.Display, o.Version, e.IntroducedIn, e.LastAffected)
+				} else {
+					detected = fmt.Sprintf("%s version %s detected (affected through %s; no upstream fix confirmed yet)", e.Display, o.Version, e.LastAffected)
+				}
 			} else if e.FixedIn == "" {
 				detected = fmt.Sprintf("%s version %s detected (no upstream fix confirmed yet)", e.Display, o.Version)
 			}
@@ -181,6 +188,7 @@ func (s *Scanner) checkVersions() {
 
 // versionAffected reports whether ver is inside the advisory range:
 // introduced_in <= ver < fixed_in. Missing introduced_in means every version below fixed_in.
+// When LastAffected is set, the range is inclusive: introduced_in <= ver <= last_affected.
 // When Affected lists exact versions, only those versions match (used when no fix is published).
 // AnyVersion matches every non-empty observation, including an unpinned MCP spec.
 func versionAffected(ver string, e vulnEntry) bool {
@@ -200,6 +208,12 @@ func versionAffected(ver string, e vulnEntry) bool {
 			}
 		}
 		return false
+	}
+	if e.LastAffected != "" {
+		if e.IntroducedIn != "" && VersionLess(ver, e.IntroducedIn) {
+			return false
+		}
+		return !VersionLess(e.LastAffected, ver)
 	}
 	if e.FixedIn == "" {
 		return false

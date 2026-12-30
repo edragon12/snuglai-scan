@@ -106,6 +106,12 @@ var appDefs = []appDef{
 		"*": {"bin:adalflow"}}},
 	{ID: "adalflow-runtime", Name: "adalflow-runtime", Kind: "ai-server", Product: "adalflow-runtime"},
 	{ID: "adalflow-common", Name: "adalflow-common", Kind: "ai-server", Product: "adalflow-common"},
+	{ID: "pulumi-mcp", Name: "Pulumi MCP Server", Kind: "ai-server", Product: "pulumi-mcp", Paths: map[string][]string{
+		"*":       {"bin:pulumi-mcp-server"},
+		"windows": {"bin:pulumi-mcp-server.cmd", "bin:pulumi-mcp-server.exe"}}},
+	{ID: "bentoml", Name: "BentoML", Kind: "ai-server", Product: "bentoml", Paths: map[string][]string{
+		"*":       {"bin:bentoml"},
+		"windows": {"bin:bentoml.exe"}}},
 }
 
 var plistVer = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>`)
@@ -191,7 +197,7 @@ func (s *Scanner) checkApps() {
 		}
 	}
 	s.collectCLIPackageVersions()
-	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true, "ui-tars-mcp": true, "mcp-typescript-sdk": true, "gmail-mcp": true, "adalflow": true, "adalflow-runtime": true, "adalflow-common": true}
+	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true, "ui-tars-mcp": true, "mcp-typescript-sdk": true, "gmail-mcp": true, "adalflow": true, "adalflow-runtime": true, "adalflow-common": true, "pulumi-mcp": true, "bentoml": true}
 	for _, o := range s.obs {
 		if !cliProducts[o.Product] || o.Version == "" {
 			continue

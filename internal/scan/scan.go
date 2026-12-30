@@ -382,6 +382,7 @@ var distRe = map[string]string{
 	"adalflow":         "adalflow",
 	"adalflow-runtime": "adalflow-runtime", "adalflow_runtime": "adalflow-runtime",
 	"adalflow-common": "adalflow-common", "adalflow_common": "adalflow-common",
+	"bentoml": "bentoml",
 }
 
 const maxWalkEntries = 400000
