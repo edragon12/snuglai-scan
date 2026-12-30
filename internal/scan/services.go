@@ -393,6 +393,7 @@ func (s *Scanner) checkServices() {
 	s.checkDotsOCRBatchDemo(raw)
 	s.checkVibeKanban(raw)
 	s.checkUITARSMCP(raw)
+	s.checkPulumiMCP(raw)
 }
 
 func (s *Scanner) addListenerFinding(li model.Listener, def svcDef, exposed bool) {

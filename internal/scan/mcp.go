@@ -609,6 +609,8 @@ func mcpProductForPackage(name string) string {
 		return "mcp-typescript-sdk"
 	case "gongrzhe/server-gmail-autoauth-mcp":
 		return "gmail-mcp"
+	case "pulumi/mcp-server":
+		return "pulumi-mcp"
 	}
 	if strings.Contains(n, "jupyter-mcp-server") {
 		return "jupyter-mcp-server"
@@ -623,6 +625,7 @@ func mcpNamedPackageIn(blob string) string {
 		"@agent-infra/mcp-server-filesystem",
 		"@gongrzhe/server-gmail-autoauth-mcp",
 		"@modelcontextprotocol/sdk",
+		"@pulumi/mcp-server",
 		"mcp-http-server",
 	} {
 		if strings.Contains(low, name) {

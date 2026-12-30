@@ -55,6 +55,9 @@ func (s *Scanner) collectCLIPackageVersions() {
 	s.observePythonTool("adalflow_runtime", "adalflow-runtime")
 	s.observePythonTool("adalflow-common", "adalflow-common")
 	s.observePythonTool("adalflow_common", "adalflow-common")
+	s.observeNpmPackage("@pulumi/mcp-server", "pulumi-mcp")
+	s.observeNpxPackage("@pulumi/mcp-server", "pulumi-mcp")
+	s.observePythonTool("bentoml", "bentoml")
 }
 
 // projectNodeModulePkgs are packages the home walk inspects inside a node_modules
@@ -65,6 +68,7 @@ var projectNodeModulePkgs = []struct{ pkg, product string }{
 	{"@agent-infra/mcp-server-filesystem", "ui-tars-mcp"},
 	{"@modelcontextprotocol/sdk", "mcp-typescript-sdk"},
 	{"@gongrzhe/server-gmail-autoauth-mcp", "gmail-mcp"},
+	{"@pulumi/mcp-server", "pulumi-mcp"},
 }
 
 func (s *Scanner) observeProjectNodeModules(dir string) {

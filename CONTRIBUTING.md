@@ -80,6 +80,7 @@ The embedded table `internal/scan/vulns.json` lists known-vulnerable versions of
    | `cve` | CVE ID, if assigned |
    | `introduced_in` | Optional first affected version. Empty means every version below `fixed_in` |
    | `fixed_in` | First fixed version. Leave empty only when no upstream fix is confirmed |
+   | `last_affected` | Optional inclusive last affected version. Used with `introduced_in` when the advisory names a closed range and no fixed release is confirmed |
    | `affected` | Optional list of exact affected versions. When set, only those versions match |
    | `severity` | `critical`, `high`, `medium`, or `low` |
    | `exposed_severity` | Severity to use when the service is reachable beyond localhost |
@@ -91,7 +92,7 @@ The embedded table `internal/scan/vulns.json` lists known-vulnerable versions of
 5. Add or adjust a test in `internal/scan/` that covers the new version boundary.
 6. In the pull request, link the OSV, GHSA, or vendor advisory you used.
 
-Note: the matcher supports one `fixed_in` per entry, plus an optional `introduced_in` lower bound (`introduced_in <= version < fixed_in`). An optional `affected` list matches exact versions only, which is how an advisory with no published fix is recorded. If a product has different fixes on several release lines, say so in the entry text and in the pull request.
+Note: the matcher supports one `fixed_in` per entry, plus an optional `introduced_in` lower bound (`introduced_in <= version < fixed_in`). An optional `last_affected` bound matches `introduced_in <= version <= last_affected` when no fixed release is confirmed. An optional `affected` list matches exact versions only, which is how an advisory with no published fix is recorded. If a product has different fixes on several release lines, say so in the entry text and in the pull request.
 
 ## Pull requests
 

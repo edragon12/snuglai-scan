@@ -220,6 +220,17 @@ func (p *prober) probeOne(id string) (ProbeResult, bool) {
 		if c, b := p.get("/sse"); c > 0 && uiTARSMCPBody(b) {
 			return ok("")
 		}
+	case "pulumi-mcp":
+		// Identification only: GET, never POST, never a tools/call.
+		if c, b := p.get("/"); c > 0 && pulumiMCPBody(b) {
+			return ok("")
+		}
+		if c, b := p.get("/mcp"); c > 0 && pulumiMCPBody(b) {
+			return ok("")
+		}
+		if c, b := p.get("/sse"); c > 0 && pulumiMCPBody(b) {
+			return ok("")
+		}
 	}
 	return ProbeResult{}, false
 }
