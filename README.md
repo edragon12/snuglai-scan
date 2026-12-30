@@ -193,7 +193,7 @@ Exit codes: `0` ok, `1` error, `2` findings at or above `--fail-on`.
 Terminal summary from a demo machine with planted issues (shortened):
 
 ```
-Snuglai AI Risk Audit  (snuglai-scan v0.3.0)
+Snuglai AI Risk Audit  (snuglai-scan v0.3.2)
 Client: Example Co
 
 AI risk score: 0/100 (grade F)
@@ -235,14 +235,18 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
 
-## What's new
+## What's new in 0.3.2
 
-- Known-vulnerability checks for Magnitude CLI (`CVE-2026-160023`), ai-jail (`CVE-2026-160020`), and llm-d-router (`CVE-2026-160128`).
-- Loopback `Origin: null` CORS reflection check on local AI HTTP services already found by the scan. See [CHANGELOG.md](CHANGELOG.md).
 - Known-vulnerability checks for Charmbracelet Crush (`CVE-2026-160396`) and Dify 1.20.0 / 1.21.0 (`CVE-2026-160079`), plus detection of an exposed dots.ocr batch Gradio demo (`CVE-2026-160205`).
 - Known-vulnerability checks for Vibe Kanban (`CVE-2026-160695`), jupyter-mcp-server (`CVE-2026-160650`), and Semantic Notes Vault MCP (`CVE-2026-160654`). A loopback Host/Origin probe flags a Vibe Kanban API that still accepts a DNS-rebinding Host; `--no-probe` skips it.
 - Known-vulnerability checks for ByteDance UI-TARS MCP servers (`CVE-2026-81735`, `GHSA-h392-jwjc-v348`), MCP TypeScript SDK (`CVE-2026-160880`), Gmail MCP Server (`CVE-2026-161558`), and the AdalFlow PyPI supply-chain backdoor. A UI-TARS MCP HTTP listener bound beyond localhost is flagged Critical; `--no-probe` skips the optional loopback identification GET.
 - Known-vulnerability checks for Pulumi MCP Server (`CVE-2026-82515`, `CVE-2026-82516`) and BentoML Dockerfile injection (`CVE-2026-162155`, `CVE-2026-162157`, `CVE-2026-162158`). A Pulumi MCP HTTP listener bound beyond localhost is flagged Critical when the version is still affected; `--no-probe` skips the optional loopback identification GET. BentoML findings apply when building or containerizing an untrusted Bento; no fixed release is confirmed.
+- README subscribe options for GitHub, RSS/Atom, Slack, Teams, and Discord. See [CHANGELOG.md](CHANGELOG.md).
+
+## What's new in 0.3.1
+
+- Known-vulnerability checks for Magnitude CLI (`CVE-2026-160023`), ai-jail (`CVE-2026-160020`), and llm-d-router (`CVE-2026-160128`).
+- Loopback `Origin: null` CORS reflection check on local AI HTTP services already found by the scan.
 
 ## What's new in 0.3.0
 
