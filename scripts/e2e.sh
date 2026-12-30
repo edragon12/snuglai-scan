@@ -92,7 +92,7 @@ python3 -c "import json,glob;d=json.load(open(glob.glob('$W/out6/*.json')[0]));a
 python3 - "$(ls "$W"/out/*.json)" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
-assert d["schema"] == "snuglai-scan/1" and d["tool_version"].startswith("0.3."), d["schema"]
+assert d["schema"] == "snuglai-scan/1" and d["tool_version"], d["schema"]
 assets = d["inventory"]["agent_assets"]
 types = {a["type"] for a in assets}
 assert {"skill-folder", "mcp-config", "instruction-file", "managed-policy"} <= types, types
@@ -126,5 +126,7 @@ set -- $crit; [ "$1" -ge 1 ] && [ "$2" -ge 10 ] || { echo "expected findings mis
 # v0.3.0: default scan stays the one-shot path; schedule/check-update are separate commands
 "$BIN" --help 2>&1 | grep -q "100% offline" || { echo "help missing offline guarantee"; exit 1; }
 "$BIN" schedule status | grep -q "No snuglai-scan schedule is installed" || { echo "schedule status failed"; exit 1; }
-"$BIN" --version | grep -q "0.3.0" || { echo "version is not 0.3.0"; exit 1; }
+ver=$("$BIN" --version | awk '{print $2}')
+echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "unexpected --version output: $ver"; exit 1; }
+python3 -c "import json,glob;d=json.load(open(glob.glob('$W/out/*.json')[0]));assert d['tool_version']=='$ver', d['tool_version']"
 echo "E2E OK"
