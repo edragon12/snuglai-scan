@@ -10,6 +10,13 @@ All notable changes to `snuglai-scan` are documented here.
 - `--explain-model` selects an installed Ollama model. If omitted, snuglai-scan picks a sensible installed default and names it on stderr. `--explain-host` may point at a loopback Ollama address; a non-loopback `--explain-host` or `OLLAMA_HOST` is refused and the scan continues without explanations.
 - `--explain` talks only to loopback (`127.0.0.1` / `localhost`, default port 11434), never pulls or downloads a model, and never sends finding paths, evidence, file contents, hostnames, or usernames. The prompt is passed through the existing redaction helpers. Model output that invents a command, version number, URL, or package name not present in that finding's own fix or remediation text is discarded. If Ollama is missing, slow, or errors, the scan still writes the normal report.
 
+### Fixed
+
+- `--explain` now sends `think: false` on `/api/chat` so thinking models spend the token budget on the explanation. If Ollama rejects `think` for a model, the request is retried once without it. Empty replies, including `done_reason=length` after thinking used the limit, are treated as a distinct failure. `num_predict` is 300; the per-finding timeout and total budget are unchanged.
+- The `--explain` prompt asks for about 40–80 words in 2–4 sentences. The hard cap is 120 words and 900 characters so good answers from larger models are kept. Invented-token checks are unchanged.
+- When `--explain` drops a rewrite, the single stderr note includes a short reason such as empty reply, too long, invented fix text, or timed out. Model text and finding data are never printed there.
+- `service.origin-null-cors` uses Magnitude CLI wording (`runBash`, 0.1.4) only when the detected service is Magnitude CLI. Other services such as Open WebUI get generic impact and remediation: a page could read responses from the local service; upgrade to a release that rejects `Origin: null`; keep it bound to `127.0.0.1`; avoid untrusted sites.
+
 ## 0.3.2 — 2026-12-30
 
 ### Added

@@ -106,12 +106,7 @@ func (s *Scanner) remediationFor(f *model.Finding) []string {
 			"Until it is upgraded, avoid untrusted websites: DNS rebinding can make a page send Host and Origin set to the attacker's domain.",
 		}
 	case r == "service.origin-null-cors":
-		return []string{
-			"Confirm the finding with a loopback-only check: `curl -s -D - -o /dev/null -H \"Origin: null\" http://127.0.0.1:<port>/health` and look for `Access-Control-Allow-Origin: null`.",
-			"Upgrade the local AI service to a release that rejects Origin: null and file:// (Magnitude CLI 0.1.4 or later).",
-			"Keep the service bound to 127.0.0.1 and stop it when you are not using it.",
-			"Until it is upgraded, avoid untrusted websites: a sandboxed iframe can send Origin: null and read the local service.",
-		}
+		return originNullCORSRemediation(f)
 	case strings.HasPrefix(r, "service."):
 		return s.fixService(f)
 	case r == "docker.floating-tag":

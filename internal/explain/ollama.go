@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -13,9 +14,10 @@ import (
 )
 
 const (
-	tagsPath = "/api/tags"
-	chatPath = "/api/chat"
-	maxBody  = 1 << 20
+	tagsPath   = "/api/tags"
+	chatPath   = "/api/chat"
+	maxBody    = 1 << 20
+	numPredict = 300
 )
 
 type ollamaClient struct {
@@ -33,13 +35,15 @@ type tagsResponse struct {
 type chatRequest struct {
 	Model    string        `json:"model"`
 	Stream   bool          `json:"stream"`
+	Think    *bool         `json:"think,omitempty"`
 	Messages []chatMessage `json:"messages"`
 	Options  chatOptions   `json:"options"`
 }
 
 type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role     string `json:"role"`
+	Content  string `json:"content"`
+	Thinking string `json:"thinking,omitempty"`
 }
 
 type chatOptions struct {
@@ -48,8 +52,38 @@ type chatOptions struct {
 }
 
 type chatResponse struct {
-	Message chatMessage `json:"message"`
-	Error   string      `json:"error"`
+	Message    chatMessage `json:"message"`
+	DoneReason string      `json:"done_reason"`
+	Error      string      `json:"error"`
+}
+
+// dropError is a short, finding-free reason suitable for the single stderr note.
+type dropError struct {
+	reason string
+}
+
+func (e dropError) Error() string { return e.reason }
+
+func dropReason(err error) string {
+	if err == nil {
+		return ""
+	}
+	var d dropError
+	if errors.As(err, &d) && d.reason != "" {
+		return d.reason
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return "timed out"
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return "timed out"
+	}
+	msg := strings.ToLower(err.Error())
+	if strings.Contains(msg, "timeout") || strings.Contains(msg, "deadline exceeded") {
+		return "timed out"
+	}
+	return "Ollama request failed"
 }
 
 func newOllamaClient(base string, timeout time.Duration) *ollamaClient {
@@ -129,15 +163,48 @@ func (c *ollamaClient) listModels(ctx context.Context) ([]string, error) {
 }
 
 func (c *ollamaClient) chat(ctx context.Context, model string, p Prompt) (string, error) {
-	payload, err := json.Marshal(chatRequest{
+	text, err := c.chatOnce(ctx, model, p, true)
+	if err != nil && thinkRejected(err) {
+		return c.chatOnce(ctx, model, p, false)
+	}
+	return text, err
+}
+
+type thinkRejectedError struct {
+	err error
+}
+
+func (e thinkRejectedError) Error() string {
+	if e.err != nil {
+		return e.err.Error()
+	}
+	return "Ollama rejected think"
+}
+
+func thinkRejected(err error) bool {
+	var t thinkRejectedError
+	return errors.As(err, &t)
+}
+
+func mentionsThink(s string) bool {
+	return strings.Contains(strings.ToLower(s), "think")
+}
+
+func (c *ollamaClient) chatOnce(ctx context.Context, model string, p Prompt, sendThink bool) (string, error) {
+	reqBody := chatRequest{
 		Model:  model,
 		Stream: false,
 		Messages: []chatMessage{
 			{Role: "system", Content: p.System},
 			{Role: "user", Content: p.User},
 		},
-		Options: chatOptions{Temperature: 0.2, NumPredict: 180},
-	})
+		Options: chatOptions{Temperature: 0.2, NumPredict: numPredict},
+	}
+	if sendThink {
+		off := false
+		reqBody.Think = &off
+	}
+	payload, err := json.Marshal(reqBody)
 	if err != nil {
 		return "", err
 	}
@@ -156,14 +223,29 @@ func (c *ollamaClient) chat(ctx context.Context, model string, p Prompt) (string
 		return "", err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("Ollama /api/chat returned HTTP %d", resp.StatusCode)
+		httpErr := fmt.Errorf("Ollama /api/chat returned HTTP %d", resp.StatusCode)
+		if sendThink && mentionsThink(string(body)) {
+			return "", thinkRejectedError{err: httpErr}
+		}
+		return "", httpErr
 	}
 	var out chatResponse
 	if err := json.Unmarshal(body, &out); err != nil {
 		return "", fmt.Errorf("Ollama /api/chat: %v", err)
 	}
 	if out.Error != "" {
-		return "", fmt.Errorf("Ollama: %s", out.Error)
+		apiErr := fmt.Errorf("Ollama: %s", out.Error)
+		if sendThink && mentionsThink(out.Error) {
+			return "", thinkRejectedError{err: apiErr}
+		}
+		return "", apiErr
+	}
+	content := strings.TrimSpace(out.Message.Content)
+	if content == "" {
+		if strings.TrimSpace(out.Message.Thinking) != "" || strings.EqualFold(out.DoneReason, "length") {
+			return "", dropError{reason: "model reply was empty (thinking used the token limit)"}
+		}
+		return "", dropError{reason: "model reply was empty"}
 	}
 	return out.Message.Content, nil
 }

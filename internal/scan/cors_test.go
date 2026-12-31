@@ -117,6 +117,12 @@ magnitude   601 demo    3u  IPv4 0x1      0t0  TCP 127.0.0.1:10100 (LISTEN)
 	if n := len(find(r, "vuln.MAGNITUDE-001")); n != 1 {
 		t.Errorf("magnitude vuln findings = %d", n)
 	}
+	if !strings.Contains(fs[0].Impact, "runBash") || !strings.Contains(fs[0].Impact, "0.1.4") {
+		t.Errorf("Magnitude origin-null impact should keep Magnitude wording: %s", fs[0].Impact)
+	}
+	if !strings.Contains(strings.Join(fs[0].Remediation, "\n"), "0.1.4") {
+		t.Errorf("Magnitude origin-null remediation should mention 0.1.4: %v", fs[0].Remediation)
+	}
 
 	cfg.Probe = false
 	cfg.CORSProbe = func(int) CORSNullResult {
@@ -126,6 +132,66 @@ magnitude   601 demo    3u  IPv4 0x1      0t0  TCP 127.0.0.1:10100 (LISTEN)
 	r2 := Run(cfg)
 	if len(find(r2, "service.origin-null-cors")) != 0 {
 		t.Errorf("CORS finding with probes disabled: %v", rulesOf(r2))
+	}
+}
+
+func TestOriginNullCORSTextOpenWebUIVersusMagnitude(t *testing.T) {
+	home := t.TempDir()
+	openWebUI := `COMMAND     PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+open-webui  701 demo    3u  IPv4 0x1      0t0  TCP 127.0.0.1:3000 (LISTEN)
+`
+	cfg := Config{Home: home, SysRoot: home, OS: "linux", Probe: true, Env: func(string) string { return "" },
+		Listeners: func() ([]RawListener, error) { return parseLsof(openWebUI), nil },
+		Prober: func(int, []string) ProbeResult {
+			return ProbeResult{Service: "open-webui", Version: "0.6.0", Reached: true}
+		},
+		CORSProbe: func(port int) CORSNullResult {
+			if port != 3000 {
+				t.Errorf("CORS probe port %d", port)
+			}
+			return CORSNullResult{Reached: true, Reflected: true, ACAO: "null", Path: "/"}
+		},
+		NoDocker: true}
+	r := Run(cfg)
+	fs := find(r, "service.origin-null-cors")
+	if len(fs) != 1 {
+		t.Fatalf("open webui cors finding: %+v", fs)
+	}
+	blob := fs[0].Impact + "\n" + fs[0].Fix + "\n" + strings.Join(fs[0].Remediation, "\n")
+	if !strings.Contains(fs[0].Title, "Open WebUI") {
+		t.Errorf("title: %s", fs[0].Title)
+	}
+	for _, banned := range []string{"Magnitude", "runBash", "0.1.4", "/rpc"} {
+		if strings.Contains(blob, banned) {
+			t.Errorf("Open WebUI origin-null text must not mention %q:\n%s", banned, blob)
+		}
+	}
+	for _, want := range []string{"read responses from the local service", "rejects Origin: null", "127.0.0.1", "untrusted"} {
+		if !strings.Contains(blob, want) {
+			t.Errorf("Open WebUI origin-null text missing %q:\n%s", want, blob)
+		}
+	}
+
+	magnitude := `COMMAND     PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+magnitude   601 demo    3u  IPv4 0x1      0t0  TCP 127.0.0.1:10100 (LISTEN)
+`
+	cfg.Listeners = func() ([]RawListener, error) { return parseLsof(magnitude), nil }
+	cfg.Prober = func(int, []string) ProbeResult {
+		return ProbeResult{Service: "magnitude", Version: "0.1.3", Reached: true}
+	}
+	cfg.CORSProbe = func(port int) CORSNullResult {
+		return CORSNullResult{Reached: true, Reflected: true, ACAO: "null", Path: "/health"}
+	}
+	r2 := Run(cfg)
+	ms := find(r2, "service.origin-null-cors")
+	if len(ms) != 1 {
+		t.Fatalf("magnitude cors finding: %+v", ms)
+	}
+	mblob := ms[0].Impact + "\n" + ms[0].Fix + "\n" + strings.Join(ms[0].Remediation, "\n")
+	for _, want := range []string{"Magnitude CLI", "runBash", "0.1.4"} {
+		if !strings.Contains(mblob, want) {
+			t.Errorf("Magnitude origin-null text missing %q:\n%s", want, mblob)
+		}
 	}
 }
 
