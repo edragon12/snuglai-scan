@@ -215,7 +215,7 @@ Exit codes: `0` ok, `1` error, `2` findings at or above `--fail-on`.
 Terminal summary from a demo machine with planted issues (shortened):
 
 ```
-Snuglai AI Risk Audit  (snuglai-scan v0.3.2)
+Snuglai AI Risk Audit  (snuglai-scan v0.3.3)
 Client: Example Co
 
 AI risk score: 0/100 (grade F)
@@ -257,9 +257,11 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
 
-## What's new (unreleased)
+## What's new in 0.3.3
 
-- Known-vulnerability checks for LibreChat before 0.9.0: Discord/OpenID authentication bypass (`CVE-2026-162891`) and logged-in Azure `azureOpenAIBasePath` SSRF (`CVE-2026-162898`). Detection uses Docker/compose image tags, git checkouts (`package.json`), and an optional loopback `/api/config` GET. `--no-probe` skips the probe. If a detected install's `.env` or `librechat.yaml` can be read, the finding notes whether Discord or OpenID login appears enabled, without printing config values or secrets.
+- Opt-in `--explain` rewrites each critical and high finding in plain English using a model already installed in local Ollama. `--explain-model` picks the model; `--explain-host` may point at a loopback Ollama address. A default scan stays offline and unchanged. See [Plain-English explanations](#plain-english-explanations---explain).
+- `--explain` sends `think: false` so thinking models spend the token budget on the explanation, keeps answers up to 120 words, and names a short drop reason on stderr. `service.origin-null-cors` uses Magnitude CLI wording only for Magnitude CLI; other services such as Open WebUI get generic impact and remediation.
+- Known-vulnerability checks for LibreChat before 0.9.0: Discord/OpenID authentication bypass (`CVE-2026-162891`) and logged-in Azure `azureOpenAIBasePath` SSRF (`CVE-2026-162898`). Detection uses Docker/compose image tags, git checkouts (`package.json`), and an optional loopback `/api/config` GET. `--no-probe` skips the probe. If a detected install's `.env` or `librechat.yaml` can be read, the finding notes whether Discord or OpenID login appears enabled, without printing config values or secrets. See [CHANGELOG.md](CHANGELOG.md).
 
 ## What's new in 0.3.2
 

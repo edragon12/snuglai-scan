@@ -20,7 +20,7 @@ import (
 	"snuglai-scan/internal/redact"
 )
 
-const Version = "0.3.2"
+const Version = "0.3.3"
 
 // Config controls a scan. Zero values are filled by Run.
 type Config struct {
