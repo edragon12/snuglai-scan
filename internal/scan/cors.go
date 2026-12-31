@@ -116,6 +116,7 @@ func (s *Scanner) checkOriginNullCORS(port int, def svcDef, li model.Listener) {
 	if li.Confidence == "possible" {
 		name = "possible " + name
 	}
+	impact, fix := originNullCORSText(def)
 	s.add(model.Finding{
 		Rule:     "service.origin-null-cors",
 		Check:    "services",
@@ -128,8 +129,45 @@ func (s *Scanner) checkOriginNullCORS(port int, def svcDef, li model.Listener) {
 			"identification: " + li.Confidence,
 			"the probe stayed on loopback and did not invoke any write or RPC method",
 		},
-		Impact: "A web page can send Origin: null from a sandboxed iframe. If the local AI service reflects that origin, the page can read responses from the service. On Magnitude CLI before 0.1.4 this is enough to read /health and then call runBash via /rpc as the local user.",
-		Fix:    "Upgrade the service to a release that rejects Origin: null and file://, keep it bound to 127.0.0.1, and do not browse untrusted sites while an unauthenticated local AI API is running.",
+		Impact: impact,
+		Fix:    fix,
 		Key:    fmt.Sprintf("cors-null|%d", port),
 	})
+}
+
+func originNullIsMagnitude(def svcDef) bool {
+	return def.ID == "magnitude" || strings.Contains(strings.ToLower(def.Name), "magnitude")
+}
+
+func originNullFindingIsMagnitude(f *model.Finding) bool {
+	blob := strings.ToLower(f.Title + " " + strings.Join(f.Evidence, " "))
+	return strings.Contains(blob, "magnitude")
+}
+
+func originNullCORSText(def svcDef) (impact, fix string) {
+	if originNullIsMagnitude(def) {
+		return "A web page can send Origin: null from a sandboxed iframe. If the local AI service reflects that origin, the page can read responses from the service. On Magnitude CLI before 0.1.4 this is enough to read /health and then call runBash via /rpc as the local user.",
+			"Upgrade Magnitude CLI to 0.1.4 or later so it rejects Origin: null and file://, keep it bound to 127.0.0.1, and do not browse untrusted sites while the local service is running."
+	}
+	return "A web page can send Origin: null from a sandboxed iframe. If the local AI service reflects that origin, the page could read responses from the local service.",
+		"Upgrade the service to a release that rejects Origin: null, keep it bound to 127.0.0.1, and avoid untrusted sites while the local service is running."
+}
+
+func originNullCORSRemediation(f *model.Finding) []string {
+	confirm := "Confirm the finding with a loopback-only check: `curl -s -D - -o /dev/null -H \"Origin: null\" http://127.0.0.1:<port>/health` and look for `Access-Control-Allow-Origin: null`."
+	keep := "Keep the service bound to 127.0.0.1 and stop it when you are not using it."
+	if originNullFindingIsMagnitude(f) {
+		return []string{
+			confirm,
+			"Upgrade Magnitude CLI to 0.1.4 or later so the local service rejects Origin: null and file://.",
+			keep,
+			"Until it is upgraded, avoid untrusted websites: a sandboxed iframe can send Origin: null, read /health, and call runBash via /rpc.",
+		}
+	}
+	return []string{
+		confirm,
+		"Upgrade the local AI service to a release that rejects Origin: null.",
+		keep,
+		"Until it is upgraded, avoid untrusted websites: a page could read responses from the local service.",
+	}
 }

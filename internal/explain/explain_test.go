@@ -65,13 +65,16 @@ func sampleReport() *model.Report {
 }
 
 type fakeOllama struct {
-	mu       sync.Mutex
-	models   []string
-	reply    string
-	delay    time.Duration
-	status   int
-	requests [][]byte
-	paths    []string
+	mu          sync.Mutex
+	models      []string
+	reply       string
+	thinking    string
+	doneReason  string
+	delay       time.Duration
+	status      int
+	rejectThink bool
+	requests    [][]byte
+	paths       []string
 }
 
 func (f *fakeOllama) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +85,9 @@ func (f *fakeOllama) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	delay := f.delay
 	status := f.status
 	reply := f.reply
+	thinking := f.thinking
+	doneReason := f.doneReason
+	rejectThink := f.rejectThink
 	models := append([]string(nil), f.models...)
 	f.mu.Unlock()
 	if delay > 0 && r.URL.Path == chatPath {
@@ -108,13 +114,30 @@ func (f *fakeOllama) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == chatPath {
+		if rejectThink {
+			var req struct {
+				Think *bool `json:"think"`
+			}
+			_ = json.Unmarshal(body, &req)
+			if req.Think != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "model does not support think"})
+				return
+			}
+		}
 		if status != 200 {
 			http.Error(w, "boom", status)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"message": map[string]string{"role": "assistant", "content": reply},
-		})
+		msg := map[string]string{"role": "assistant", "content": reply}
+		if thinking != "" {
+			msg["thinking"] = thinking
+		}
+		out := map[string]any{"message": msg}
+		if doneReason != "" {
+			out["done_reason"] = doneReason
+		}
+		_ = json.NewEncoder(w).Encode(out)
 		return
 	}
 	http.NotFound(w, r)
@@ -125,7 +148,7 @@ func startFake(t *testing.T, f *fakeOllama) *httptest.Server {
 	if f.models == nil {
 		f.models = []string{"qwen2.5:3b", "llama3.2:3b"}
 	}
-	if f.reply == "" {
+	if f.reply == "" && f.thinking == "" && f.doneReason == "" {
 		f.reply = "This finding is serious and should be fixed first. Follow the steps already listed in the report. If other people could reach this computer, treat related passwords as exposed and change them."
 	}
 	srv := httptest.NewServer(f)
@@ -168,6 +191,30 @@ func TestApplySuccessExplainsCriticalAndHighOnly(t *testing.T) {
 		if p == "/api/pull" {
 			t.Fatal("must never pull a model")
 		}
+	}
+	assertThinkFalseSent(t, fake)
+}
+
+func assertThinkFalseSent(t *testing.T, fake *fakeOllama) {
+	t.Helper()
+	saw := false
+	for i, p := range fake.paths {
+		if p != chatPath {
+			continue
+		}
+		var req struct {
+			Think *bool `json:"think"`
+		}
+		if err := json.Unmarshal(fake.requests[i], &req); err != nil {
+			t.Fatalf("chat request json: %v", err)
+		}
+		if req.Think == nil || *req.Think {
+			t.Fatalf("chat request must send think:false, got %s", fake.requests[i])
+		}
+		saw = true
+	}
+	if !saw {
+		t.Fatal("no chat request captured")
 	}
 }
 
@@ -243,6 +290,12 @@ func TestApplyTimeoutFailsSoft(t *testing.T) {
 	}
 	if res.Note == "" {
 		t.Fatal("expected a stderr note")
+	}
+	if !strings.Contains(res.Note, "timed out") {
+		t.Fatalf("timeout note should name the reason: %s", res.Note)
+	}
+	if strings.Contains(res.Note, "\n") {
+		t.Fatal("stderr note must stay one line")
 	}
 }
 
@@ -331,6 +384,14 @@ func TestValidateDiscardsInventedCommandsAndVersions(t *testing.T) {
 	if _, ok := ValidateExplanation(long, allowed); ok {
 		t.Fatal("over-length explanation must be discarded")
 	}
+	kept := strings.TrimSpace(strings.Repeat("word ", 100))
+	if _, ok := ValidateExplanation(kept, allowed); !ok {
+		t.Fatal("a 100-word explanation must be kept")
+	}
+	dropped := strings.TrimSpace(strings.Repeat("word ", 130))
+	if _, reason := ValidateExplanationReason(dropped, allowed); reason != "too long" {
+		t.Fatalf("a 130-word explanation must be dropped as too long, got %q", reason)
+	}
 }
 
 func TestApplyDiscardsBadModelOutput(t *testing.T) {
@@ -343,6 +404,79 @@ func TestApplyDiscardsBadModelOutput(t *testing.T) {
 	}
 	if res.Explained != 0 {
 		t.Fatalf("explained=%d", res.Explained)
+	}
+	if !strings.Contains(res.Note, "mentioned something not in the fix text") {
+		t.Fatalf("drop note should name the invented-token reason: %s", res.Note)
+	}
+	if strings.Contains(res.Note, "curl") || strings.Contains(res.Note, "9.9.9") || strings.Contains(res.Note, "evil.example") {
+		t.Fatalf("stderr note must not include model text: %s", res.Note)
+	}
+}
+
+func TestApplyEmptyThinkingReplyNotesReason(t *testing.T) {
+	fake := &fakeOllama{
+		reply:      "",
+		thinking:   strings.Repeat("considering the finding ", 30),
+		doneReason: "length",
+	}
+	srv := startFake(t, fake)
+	r := sampleReport()
+	res := Apply(r, Options{Host: srv.URL, PerFinding: 2 * time.Second, Budget: 5 * time.Second})
+	if res.Explained != 0 {
+		t.Fatalf("empty thinking reply must be dropped, explained=%d", res.Explained)
+	}
+	if r.Findings[0].Explanation != "" {
+		t.Fatal("empty content must not become an explanation")
+	}
+	if !strings.Contains(res.Note, "dropped 2: model reply was empty (thinking used the token limit)") {
+		t.Fatalf("note should name the empty thinking drop: %s", res.Note)
+	}
+	if strings.Contains(res.Note, "considering the finding") {
+		t.Fatalf("stderr note must not include thinking text: %s", res.Note)
+	}
+	if strings.Contains(res.Note, "\n") {
+		t.Fatal("stderr note must stay one line")
+	}
+	assertThinkFalseSent(t, fake)
+}
+
+func TestApplyRetriesWithoutThinkWhenRejected(t *testing.T) {
+	fake := &fakeOllama{rejectThink: true}
+	srv := startFake(t, fake)
+	r := sampleReport()
+	res := Apply(r, Options{Host: srv.URL, PerFinding: 2 * time.Second, Budget: 5 * time.Second})
+	if res.Explained != 2 {
+		t.Fatalf("retry without think should succeed, explained=%d note=%s", res.Explained, res.Note)
+	}
+	var withThink, withoutThink int
+	for i, p := range fake.paths {
+		if p != chatPath {
+			continue
+		}
+		var req struct {
+			Think *bool `json:"think"`
+		}
+		if err := json.Unmarshal(fake.requests[i], &req); err != nil {
+			t.Fatal(err)
+		}
+		if req.Think != nil {
+			withThink++
+			if *req.Think {
+				t.Fatal("first attempt must send think:false")
+			}
+		} else {
+			withoutThink++
+		}
+	}
+	if withThink == 0 || withoutThink == 0 {
+		t.Fatalf("expected a think:false attempt and a retry without think, with=%d without=%d", withThink, withoutThink)
+	}
+}
+
+func TestPromptAsksForShortExplanation(t *testing.T) {
+	p := BuildPrompt(sampleFinding())
+	if !strings.Contains(p.System, "40 to 80 words") || !strings.Contains(p.System, "2 to 4") {
+		t.Fatalf("prompt missing length target: %s", p.System)
 	}
 }
 

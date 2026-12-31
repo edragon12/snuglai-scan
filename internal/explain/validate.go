@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	maxExplainChars = 700
-	maxExplainWords = 90
+	maxExplainChars = 900
+	maxExplainWords = 120
 	minExplainChars = 40
 )
 
@@ -25,15 +25,22 @@ var (
 // Invented commands, version numbers, URLs, or package names that are not present
 // in the finding's own fix or remediation text cause a discard. Length is capped.
 func ValidateExplanation(text, allowed string) (string, bool) {
+	clean, reason := ValidateExplanationReason(text, allowed)
+	return clean, reason == ""
+}
+
+// ValidateExplanationReason is ValidateExplanation plus a short drop reason.
+// The reason never includes model text or finding data.
+func ValidateExplanationReason(text, allowed string) (string, string) {
 	text = cleanModelText(text)
 	if text == "" {
-		return "", false
+		return "", "model reply was empty"
 	}
 	if utf8.RuneCountInString(text) < minExplainChars {
-		return "", false
+		return "", "too short"
 	}
 	if utf8.RuneCountInString(text) > maxExplainChars || wordCount(text) > maxExplainWords {
-		return "", false
+		return "", "too long"
 	}
 	corpus := strings.ToLower(allowed)
 	for _, tok := range extractedTokens(text) {
@@ -41,10 +48,10 @@ func ValidateExplanation(text, allowed string) (string, bool) {
 			continue
 		}
 		if !strings.Contains(corpus, strings.ToLower(tok)) {
-			return "", false
+			return "", "mentioned something not in the fix text"
 		}
 	}
-	return text, true
+	return text, ""
 }
 
 func cleanModelText(s string) string {

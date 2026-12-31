@@ -132,7 +132,7 @@ A default scan never checks for updates. Scheduled scans can opt in with `schedu
 
 `--explain` is **off by default**. A scan without it stays fully offline (apart from optional localhost probes) and writes the same reports as before.
 
-When you pass `--explain`, `snuglai-scan` asks a model **already installed** in your local Ollama to rewrite each **critical and high** finding in plain English: what it means, why it matters, and what to do first. The scanner's rules still decide every finding, severity, and score. The model cannot add, hide, reorder, or re-score findings. If Ollama is missing, slow, has no models, or returns unusable text, the scan still finishes and writes the normal report.
+When you pass `--explain`, `snuglai-scan` asks a model **already installed** in your local Ollama to rewrite each **critical and high** finding in plain English: what it means, why it matters, and what to do first. The scanner's rules still decide every finding, severity, and score. The model cannot add, hide, reorder, or re-score findings. If Ollama is missing, slow, has no models, or returns unusable text, the scan still finishes and writes the normal report. Dropped rewrites are counted on the single stderr note with a short reason; model text is not printed there.
 
 ```bash
 snuglai-scan --out ~/snuglai-report --explain
