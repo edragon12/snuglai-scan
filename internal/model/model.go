@@ -68,6 +68,11 @@ type Finding struct {
 	// Remediation is the ordered, step-by-step "how to fix" list (additive in v0.2.2).
 	Remediation []string `json:"remediation,omitempty"`
 	Refs        []string `json:"refs,omitempty"`
+	// Explanation is an optional plain-English rewrite written by a local model
+	// when --explain is passed. Omitted on a default scan (schema stays additive).
+	Explanation string `json:"explanation,omitempty"`
+	// ExplanationModel names the local Ollama model that wrote Explanation.
+	ExplanationModel string `json:"explanation_model,omitempty"`
 	// Key is used to drop duplicate findings produced by two checks. Not exported.
 	Key string `json:"-"`
 }

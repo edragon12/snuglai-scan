@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -39,10 +40,54 @@ func TestHelpMentionsOfflineAndCommands(t *testing.T) {
 		"schedule install|status|remove|run",
 		"check-update",
 		"--notify-slack",
+		"-explain",
+		"-explain-model",
+		"-explain-host",
 	} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("--help missing %q\n%s", want, out)
 		}
+	}
+}
+
+func TestDefaultScanJSONOmitsExplanation(t *testing.T) {
+	if os.Getenv("SNUGLAI_EXPLAIN_DEFAULT_CHILD") == "1" {
+		os.Args = []string{"snuglai-scan", "--home", os.Getenv("SNUGLAI_EXPLAIN_HOME"), "--sysroot", os.Getenv("SNUGLAI_EXPLAIN_SYSROOT"), "--no-probe", "--json-only", "--quiet", "--out", os.Getenv("SNUGLAI_EXPLAIN_OUT")}
+		os.Exit(run())
+	}
+	home := t.TempDir()
+	sys := t.TempDir()
+	out := t.TempDir()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestDefaultScanJSONOmitsExplanation$")
+	cmd.Env = append(os.Environ(),
+		"SNUGLAI_EXPLAIN_DEFAULT_CHILD=1",
+		"SNUGLAI_EXPLAIN_HOME="+home,
+		"SNUGLAI_EXPLAIN_SYSROOT="+sys,
+		"SNUGLAI_EXPLAIN_OUT="+out,
+		"OLLAMA_HOST=8.8.8.8:11434",
+	)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("default scan: %v\n%s", err, b)
+	}
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var jsonPath string
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".json") {
+			jsonPath = filepath.Join(out, e.Name())
+		}
+	}
+	if jsonPath == "" {
+		t.Fatal("no JSON report")
+	}
+	raw, err := os.ReadFile(jsonPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"explanation"`) {
+		t.Fatal("default scan JSON must not include explanation fields")
 	}
 }
 
