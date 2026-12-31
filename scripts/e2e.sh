@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 BIN="${1:-dist/snuglai-scan-$(go env GOOS)-$(go env GOARCH)}"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 go run ./cmd/mkfixture "$W/fx" linux >/dev/null
-"$BIN" --home "$W/fx/home" --sysroot "$W/fx/sysroot" --no-probe --out "$W/out" --no-color --client "Example Co" --prepared-by "Snuglai <mtully@snuglai.com>" > "$W/stdout.txt"
+"$BIN" --home "$W/fx/home" --sysroot "$W/fx/sysroot" --no-probe --out "$W/out" --pdf --no-color --client "Example Co" --prepared-by "Snuglai <mtully@snuglai.com>" > "$W/stdout.txt"
 n=$(grep -c . "$W/fx/planted-secrets.txt")
 leaks=0
 while IFS= read -r secret; do
@@ -118,8 +118,11 @@ grep -rqiF -- "$(head -1 "$W/fx/planted-macs.txt")" "$W/out2" || { echo "--show-
 json=$(ls "$W"/out/*.json)
 crit=$(python3 -c "import json,sys;d=json.load(open('$json'));print(d['counts']['critical'], d['counts']['high'], len(d['findings']))")
 if OLD="air""isk"; grep -rqi "$OLD" "$W/out" "$W/stdout.txt"; then echo "old product name found in output"; exit 1; fi
-ls "$W"/out/snuglai-ai-risk-*.html "$W"/out/snuglai-ai-risk-*.json >/dev/null
+ls "$W"/out/snuglai-ai-risk-*.html "$W"/out/snuglai-ai-risk-*.json "$W"/out/snuglai-ai-risk-*.pdf >/dev/null
 grep -q "Snuglai AI Risk Audit" "$W"/out/*.html && grep -q "Example Co" "$W"/out/*.html
+grep -q "%PDF" "$W"/out/*.pdf || { echo "PDF report missing PDF header"; exit 1; }
+grep -q "Snuglai AI Risk Audit" "$W"/out/*.pdf || { echo "PDF report missing title"; exit 1; }
+grep -q "Example Co" "$W"/out/*.pdf || { echo "PDF report missing client name"; exit 1; }
 echo "planted secrets: $n, leaks: $leaks, mac leaks: $macleaks, counts(critical high total): $crit"
 [ "$leaks" -eq 0 ] && [ "$macleaks" -eq 0 ] || exit 1
 set -- $crit; [ "$1" -ge 1 ] && [ "$2" -ge 10 ] || { echo "expected findings missing"; exit 1; }

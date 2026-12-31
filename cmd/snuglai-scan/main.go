@@ -53,8 +53,14 @@ type notifyCLI struct {
 	onChange             bool
 }
 
+type pdfCLI struct {
+	set, beside, slackPDF bool
+	path                  string
+}
+
 func runScan(args []string, extra scanRunOpts) int {
 	args, ncli := extractNotifyArgs(args)
+	args, pcli := extractPDFArgs(args)
 	fs := flag.NewFlagSet("snuglai-scan", flag.ContinueOnError)
 	out := fs.String("out", "snuglai-report", "directory to write the HTML and JSON reports to (created if missing)")
 	jsonOnly := fs.Bool("json-only", false, "write only the JSON report (no HTML)")
@@ -104,6 +110,8 @@ Opt-in notifications (a default scan never uses the network for these):
   --notify-email           send a summary email; requires --email-to and SMTP env vars
   --email-to ADDRESS       recipient for --notify-email
   --notify-on-change       with --baseline, skip notification when there are 0 new findings and the score did not decrease
+  --pdf [path]             write a PDF report (same findings as the HTML report; secrets stay redacted)
+  --slack-pdf              upload the PDF to Slack with SNUGLAI_SLACK_BOT_TOKEN and SNUGLAI_SLACK_CHANNEL
 
 Exit codes: 0 ok, 1 error, 2 findings at/above --fail-on.
 
@@ -135,6 +143,11 @@ Done-for-you AI Risk Audit for teams and businesses: https://snuglai.com/ai-risk
 		return 1
 	}
 	nopt.OnChange = ncli.onChange
+	pdfOpt, err := notify.ResolveSlackPDF(pcli.slackPDF, os.Getenv)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "snuglai-scan: %v\n", err)
+		return 1
+	}
 
 	var baselineRep *model.Report
 	if *baseline != "" {
@@ -201,7 +214,7 @@ Done-for-you AI Risk Audit for teams and businesses: https://snuglai.com/ai-risk
 	}
 	stamp := time.Now().Format("20060102-150405")
 	base := filepath.Join(*out, "snuglai-ai-risk-"+safeName(rep.Host.Hostname)+"-"+stamp)
-	jsonPath, htmlPath := base+".json", ""
+	jsonPath, htmlPath, pdfPath := base+".json", "", ""
 	jb, err := report.JSON(rep)
 	if err == nil {
 		err = os.WriteFile(jsonPath, jb, 0o600)
@@ -221,13 +234,32 @@ Done-for-you AI Risk Audit for teams and businesses: https://snuglai.com/ai-risk
 			return 1
 		}
 	}
+	if pcli.set || pcli.slackPDF {
+		pdfPath = pcli.path
+		if pdfPath == "" || pcli.beside {
+			pdfPath = base + ".pdf"
+		}
+		pb, err := report.PDF(rep)
+		if err == nil {
+			if dir := filepath.Dir(pdfPath); dir != "" && dir != "." {
+				err = os.MkdirAll(dir, 0o700)
+			}
+		}
+		if err == nil {
+			err = os.WriteFile(pdfPath, pb, 0o600)
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "snuglai-scan: writing PDF report: %v\n", err)
+			return 1
+		}
+	}
 	if extra.afterJSON != nil {
 		extra.afterJSON(jsonPath)
 	}
 	if !*quiet {
 		fi, _ := os.Stdout.Stat()
 		tty := fi != nil && fi.Mode()&os.ModeCharDevice != 0 && os.Getenv("NO_COLOR") == "" && !*noColor
-		report.Text(os.Stdout, rep, tty, htmlPath, jsonPath)
+		report.TextPDF(os.Stdout, rep, tty, htmlPath, jsonPath, pdfPath)
 	}
 	if extra.checkUpdate {
 		notice := scheduledUpdateNotice(version, extra.updateURL)
@@ -244,6 +276,18 @@ Done-for-you AI Risk Audit for teams and businesses: https://snuglai.com/ai-risk
 				}
 			} else {
 				fmt.Fprintf(os.Stderr, "snuglai-scan: notification: %v\n", err)
+				return 1
+			}
+		}
+	}
+	if pdfOpt.Enabled {
+		if err := notify.SendSlackPDF(rep, pdfOpt, pdfPath, nopt.UpdateNotice, ncli.onChange); err != nil {
+			if notify.Skipped(err) {
+				if !*quiet {
+					fmt.Fprintln(os.Stderr, "snuglai-scan: PDF upload skipped: no new findings and score did not decrease")
+				}
+			} else {
+				fmt.Fprintf(os.Stderr, "snuglai-scan: %v\n", err)
 				return 1
 			}
 		}
@@ -296,6 +340,7 @@ remove unloads the job and leaves past reports in place.
 
 func scheduleInstall(args []string) int {
 	args, ncli := extractNotifyArgs(args)
+	args, pcli := extractPDFArgs(args)
 	fs := flag.NewFlagSet("snuglai-scan schedule install", flag.ContinueOnError)
 	every := fs.String("every", "daily", "daily or weekly")
 	at := fs.String("at", "09:00", "local time HH:MM (24-hour)")
@@ -324,7 +369,7 @@ func scheduleInstall(args []string) int {
 		Every: *every, At: *at, Out: absOut, Exe: host.Exe,
 		NotifySlack: ncli.slackSet, NotifyWebhook: ncli.webhookSet,
 		NotifyEmail: ncli.email, EmailTo: ncli.emailTo, NotifyOnChange: ncli.onChange,
-		CheckUpdate: *checkUpdate,
+		CheckUpdate: *checkUpdate, WritePDF: pcli.set, SlackPDF: pcli.slackPDF,
 	}
 	if ncli.slackSet && ncli.slackURL != "" {
 		_ = os.Setenv("SNUGLAI_SLACK_WEBHOOK", ncli.slackURL)
@@ -383,6 +428,7 @@ func scheduleRemove() int {
 
 func scheduleRun(args []string) int {
 	args, ncli := extractNotifyArgs(args)
+	args, pcli := extractPDFArgs(args)
 	out := ""
 	checkUpdate := false
 	var forwarded []string
@@ -420,6 +466,7 @@ func scheduleRun(args []string) int {
 	}
 	scanArgs = append(scanArgs, forwarded...)
 	scanArgs = append(scanArgs, rebuildNotifyArgs(ncli)...)
+	scanArgs = append(scanArgs, rebuildPDFArgs(pcli)...)
 	return runScan(scanArgs, scanRunOpts{
 		forceBaseline: base,
 		loadNotifyEnv: true,
@@ -503,6 +550,51 @@ func extractNotifyArgs(args []string) ([]string, notifyCLI) {
 		}
 	}
 	return rest, n
+}
+
+// extractPDFArgs pulls --pdf (optional path) and --slack-pdf out of args so
+// --pdf, --pdf PATH, and --pdf=PATH all work, including on schedule run.
+func extractPDFArgs(args []string) ([]string, pdfCLI) {
+	var p pdfCLI
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--pdf" || a == "-pdf":
+			p.set = true
+			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				p.path = args[i+1]
+				i++
+			} else {
+				p.beside = true
+			}
+		case strings.HasPrefix(a, "--pdf="):
+			p.set = true
+			p.path = strings.TrimPrefix(a, "--pdf=")
+			if strings.TrimSpace(p.path) == "" {
+				p.beside = true
+			}
+		case a == "--slack-pdf" || a == "-slack-pdf":
+			p.slackPDF = true
+		default:
+			rest = append(rest, a)
+		}
+	}
+	return rest, p
+}
+
+func rebuildPDFArgs(p pdfCLI) []string {
+	var args []string
+	if p.set {
+		args = append(args, "--pdf")
+		if p.path != "" && !p.beside {
+			args = append(args, p.path)
+		}
+	}
+	if p.slackPDF {
+		args = append(args, "--slack-pdf")
+	}
+	return args
 }
 
 func rebuildNotifyArgs(n notifyCLI) []string {

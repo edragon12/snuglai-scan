@@ -1,4 +1,4 @@
-// Package report renders a scan result as terminal text, JSON and a self-contained HTML file.
+// Package report renders a scan result as terminal text, JSON, a self-contained HTML file, and an optional PDF.
 package report
 
 import (
@@ -41,6 +41,11 @@ var sevColor = map[model.Severity]string{
 
 // Text writes the terminal summary.
 func Text(w io.Writer, r *model.Report, color bool, htmlPath, jsonPath string) {
+	TextPDF(w, r, color, htmlPath, jsonPath, "")
+}
+
+// TextPDF writes the terminal summary and, when pdfPath is set, the PDF report path.
+func TextPDF(w io.Writer, r *model.Report, color bool, htmlPath, jsonPath, pdfPath string) {
 	c := func(sev model.Severity, s string) string {
 		if !color {
 			return s
@@ -119,6 +124,9 @@ func Text(w io.Writer, r *model.Report, color bool, htmlPath, jsonPath string) {
 	}
 	if jsonPath != "" {
 		fmt.Fprintf(w, "JSON report: %s\n", jsonPath)
+	}
+	if pdfPath != "" {
+		fmt.Fprintf(w, "PDF report: %s\n", pdfPath)
 	}
 	fmt.Fprintln(w, "Secret values are never printed or stored: only type, location and a hash fingerprint.")
 	fmt.Fprintln(w, "Prepared by Snuglai · snuglai.com")

@@ -40,6 +40,8 @@ type Spec struct {
 	EmailTo        string
 	NotifyOnChange bool
 	CheckUpdate    bool // opt-in GitHub Releases check on scheduled runs
+	WritePDF       bool // write a PDF next to the HTML and JSON reports
+	SlackPDF       bool // upload that PDF with a bot token (not the incoming webhook)
 	Hour           int
 	Minute         int
 }
@@ -119,6 +121,12 @@ func Command(s Spec) []string {
 	}
 	if s.CheckUpdate {
 		args = append(args, "--check-update")
+	}
+	if s.WritePDF || s.SlackPDF {
+		args = append(args, "--pdf")
+	}
+	if s.SlackPDF {
+		args = append(args, "--slack-pdf")
 	}
 	return args
 }
@@ -287,6 +295,8 @@ func LoadNotifyEnv(home string) error {
 // notifyEnvKeys are the only variables written to notify.env.
 var notifyEnvKeys = []string{
 	"SNUGLAI_SLACK_WEBHOOK",
+	"SNUGLAI_SLACK_BOT_TOKEN",
+	"SNUGLAI_SLACK_CHANNEL",
 	"SNUGLAI_WEBHOOK_URL",
 	"SNUGLAI_SMTP_HOST",
 	"SNUGLAI_SMTP_PORT",

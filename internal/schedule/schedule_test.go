@@ -68,6 +68,30 @@ func TestCommandOmitsSecrets(t *testing.T) {
 	if strings.Contains(cmd, "--check-update") {
 		t.Errorf("default command must stay offline: %s", cmd)
 	}
+	if strings.Contains(cmd, "--pdf") || strings.Contains(cmd, "--slack-pdf") {
+		t.Errorf("default command must not write or upload a PDF: %s", cmd)
+	}
+}
+
+func TestCommandPDFAndSlackPDFOptIn(t *testing.T) {
+	s, err := Normalize(Spec{
+		Every: "daily", At: "09:00", Out: "/reports", Exe: "/opt/snuglai-scan",
+		WritePDF: true, SlackPDF: true, NotifyOnChange: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := strings.Join(Command(s), " ")
+	for _, want := range []string{"--pdf", "--slack-pdf", "--notify-on-change"} {
+		if !strings.Contains(cmd, want) {
+			t.Errorf("command missing %q: %s", want, cmd)
+		}
+	}
+	for _, leak := range []string{"SNUGLAI_SLACK_BOT_TOKEN", "xoxb-", "C0123"} {
+		if strings.Contains(cmd, leak) {
+			t.Errorf("command leaked %q: %s", leak, cmd)
+		}
+	}
 }
 
 func TestCommandCheckUpdateOptIn(t *testing.T) {
@@ -389,8 +413,10 @@ func TestCrontabFallback(t *testing.T) {
 func TestNotifyEnvRoundTrip(t *testing.T) {
 	home := t.TempDir()
 	env := map[string]string{
-		"SNUGLAI_SLACK_WEBHOOK": "https://hooks.slack.com/services/T/B/XXX",
-		"SNUGLAI_SMTP_PASS":     "super-secret-smtp",
+		"SNUGLAI_SLACK_WEBHOOK":   "https://hooks.slack.com/services/T/B/XXX",
+		"SNUGLAI_SLACK_BOT_TOKEN": "xoxb-test-token-not-real",
+		"SNUGLAI_SLACK_CHANNEL":   "C123TEST",
+		"SNUGLAI_SMTP_PASS":       "super-secret-smtp",
 	}
 	if err := WriteNotifyEnv(home, func(k string) string { return env[k] }); err != nil {
 		t.Fatal(err)
@@ -406,10 +432,15 @@ func TestNotifyEnvRoundTrip(t *testing.T) {
 	}
 	t.Setenv("SNUGLAI_SMTP_PASS", "")
 	t.Setenv("SNUGLAI_SLACK_WEBHOOK", "")
+	t.Setenv("SNUGLAI_SLACK_BOT_TOKEN", "")
+	t.Setenv("SNUGLAI_SLACK_CHANNEL", "")
 	if err := LoadNotifyEnv(home); err != nil {
 		t.Fatal(err)
 	}
 	if os.Getenv("SNUGLAI_SMTP_PASS") != "super-secret-smtp" {
 		t.Fatal("notify.env was not loaded")
+	}
+	if os.Getenv("SNUGLAI_SLACK_BOT_TOKEN") != "xoxb-test-token-not-real" || os.Getenv("SNUGLAI_SLACK_CHANNEL") != "C123TEST" {
+		t.Fatal("Slack PDF credentials were not loaded from notify.env")
 	}
 }
