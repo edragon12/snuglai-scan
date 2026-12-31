@@ -186,6 +186,11 @@ func (s *Scanner) checkVersions() {
 	}
 }
 
+func (s *Scanner) checkVersionsAndLibreChat() {
+	s.checkVersions()
+	s.annotateLibreChatFindings()
+}
+
 // versionAffected reports whether ver is inside the advisory range:
 // introduced_in <= ver < fixed_in. Missing introduced_in means every version below fixed_in.
 // When LastAffected is set, the range is inclusive: introduced_in <= ver <= last_affected.

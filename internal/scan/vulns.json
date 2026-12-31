@@ -1,6 +1,6 @@
 {
   "_note": "Curated advisory list maintained by Snuglai. Entries should be verified against vendor advisories before acting. Edit this file and rebuild to update (go:embed).",
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "entries": [
     {
       "id": "OLLAMA-001",
@@ -399,6 +399,36 @@
       "summary": "BentoML 1.4.36 through 1.4.40 renders image.build_include entries in the base_v2.j2 template without newline filtering. A crafted Bento archive can inject RUN instructions that execute during docker build after bentoml import and containerize, exposing build secrets and poisoning images. The risk applies when building or containerizing an untrusted Bento. NVD lists 1.4.31 and 1.4.36 through 1.4.40; 1.4.32 through 1.4.35 are outside this CVE. No fixed release is confirmed. NVD severity: high (CVSS 3.1 7.8).",
       "fix": "Only build or containerize Bentos you trust. Upgrade BentoML once a fixed release is published; do not treat 1.4.40 or any later unpublished version as a confirmed fix. Until then, do not run bentoml containerize or docker build on archives from untrusted sources.",
       "source": "CVE record CVE-2026-162155, NVD, and VulnCheck advisory bentoml-1.4.31-and-1.4.36-through-1.4.40-dockerfile-instruction-injection-via-build-include (NVD affected 1.4.31 to < 1.4.32 and 1.4.36 to <= 1.4.40), checked 2026-12-30",
+      "verified": true
+    },
+    {
+      "id": "LIBRECHAT-001",
+      "product": "librechat",
+      "display": "LibreChat",
+      "cve": "CVE-2026-162891",
+      "ghsa": "GHSA-mwcv-vvc2-f95v",
+      "fixed_in": "0.9.0",
+      "severity": "critical",
+      "exposed_severity": "critical",
+      "title": "LibreChat before 0.9.0: Discord or OpenID login can sign in as another user, including an admin (CVE-2026-162891)",
+      "summary": "Before 0.9.0, LibreChat matches Discord and OpenID accounts by the provider email and does not require the provider to confirm that email. An unauthenticated attacker who can present a victim's email on Discord or OpenID can sign in as that user, including an admin, and can bypass registration.allowedDomains. The issue applies when Discord or OpenID login is enabled. NVD/VulnCheck severity: critical (CVSS 4.0 9.3 / CVSS 3.1 9.1). The GitHub advisory GHSA-mwcv-vvc2-f95v rates the same issue High (CVSS 3.1 7.4).",
+      "fix": "Upgrade LibreChat to 0.9.0 or later. Until then, disable Discord and OpenID login, or require the identity provider to supply verified emails. Keep the service on 127.0.0.1 unless it must be reachable.",
+      "source": "CVE record CVE-2026-162891, NVD, VulnCheck advisory librechat-before-0.9.0-authentication-bypass-via-unverified-social-and-openid-emails, and GitHub advisory GHSA-mwcv-vvc2-f95v (affected < 0.9.0, patched 0.9.0), checked 2026-12-31",
+      "verified": true
+    },
+    {
+      "id": "LIBRECHAT-002",
+      "product": "librechat",
+      "display": "LibreChat",
+      "cve": "CVE-2026-162898",
+      "ghsa": "GHSA-wc5j-v3qw-pvjx",
+      "fixed_in": "0.9.0",
+      "severity": "medium",
+      "exposed_severity": "high",
+      "title": "LibreChat before 0.9.0: a logged-in user can point azureOpenAIBasePath at an internal host (CVE-2026-162898)",
+      "summary": "Before 0.9.0, a logged-in LibreChat user can supply azureOpenAIBasePath in a user-provided Azure key and make the server send chat requests to an internal host. Administrator endpoints.all.headers values and some response bodies can leak to that user. Exploitation requires an authenticated session and the deprecated AZURE_API_KEY=user_provided Azure endpoint. NVD severity: medium (CVSS 3.1 6.4). VulnCheck lists CVSS 4.0 5.3 (medium). The GitHub advisory GHSA-wc5j-v3qw-pvjx rates it Moderate (CVSS 3.1 4.2).",
+      "fix": "Upgrade LibreChat to 0.9.0 or later. Until then, do not set AZURE_API_KEY=user_provided, keep LibreChat on 127.0.0.1, and avoid putting secrets in endpoints.all.headers.",
+      "source": "CVE record CVE-2026-162898, NVD, VulnCheck advisory librechat-before-0.9.0-ssrf-via-user-provided-azure-credentials, and GitHub advisory GHSA-wc5j-v3qw-pvjx (affected < 0.9.0, patched 0.9.0), checked 2026-12-31",
       "verified": true
     }
   ]

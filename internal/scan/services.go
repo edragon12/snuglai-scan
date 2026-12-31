@@ -50,6 +50,7 @@ var svcPorts = map[int][]svcDef{
 	4891:  {{ID: "gpt4all", Name: "GPT4All local API server", NoAuth: true, Hints: []string{"gpt4all"}}},
 	8000:  {{ID: "vllm", Name: "vLLM / OpenAI-compatible server", Product: "vllm", NoAuth: true, Ambiguous: true, Hints: []string{"vllm"}}, {ID: "llm-d-router", Name: "llm-d-router pd-sidecar", Product: "llm-d-router", NoAuth: true, Ambiguous: true, Hints: []string{"pd-sidecar", "llm-d-router", "llm-d"}}},
 	10100: {{ID: "magnitude", Name: "Magnitude CLI local service", Product: "magnitude", NoAuth: true, Hints: []string{"magnitude"}}},
+	3080:  {{ID: "librechat", Name: "LibreChat", Product: "librechat", Ambiguous: true, Hints: []string{"librechat"}}},
 }
 
 // ---- probing ------------------------------------------------------------------
@@ -373,6 +374,9 @@ func (s *Scanner) checkServices() {
 						def, conf, version = &cands[i], "confirmed", pr.Version
 					}
 				}
+				if pr.Service == "librechat" && len(pr.Config) > 0 {
+					s.noteLibreChatProbeConfig(pr.Config)
+				}
 			}
 		}
 		li := model.Listener{Port: port, Addr: strings.Join(dedupe(a.addrs), ","), Scope: a.scope, Process: a.l.Process, PID: a.l.PID, Confidence: conf, Version: version}
@@ -457,6 +461,8 @@ func bindFix(id string, port int) string {
 		return "Stop exposing the dots.ocr batch Gradio demo, or bind it to 127.0.0.1 (`server_name=\"127.0.0.1\"` in demo/demo_gradio_batch.py). The demo has no login and is unpatched (CVE-2026-160205)."
 	case "vibe-kanban":
 		return "Keep Vibe Kanban on 127.0.0.1 (the default). Upgrade to 0.1.47 or later so the local API rejects DNS-rebinding Host headers."
+	case "librechat":
+		return "Bind LibreChat to 127.0.0.1 (publish the container port as 127.0.0.1:3080:3080) and upgrade to 0.9.0 or later. Until then, disable Discord and OpenID login or require verified emails, and do not leave user-provided Azure keys enabled."
 	}
 	return fmt.Sprintf("Bind the service to 127.0.0.1 (or firewall tcp/%d) and place an authenticating reverse proxy or VPN in front if remote access is required.", port)
 }

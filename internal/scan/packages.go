@@ -31,6 +31,7 @@ func (s *Scanner) collectCLIPackageVersions() {
 	s.observeHomebrewFormula("crush", "crush")
 	s.observeGoModule("github.com/charmbracelet/crush", "crush")
 	s.observeDifyInstalls()
+	s.observeLibreChatInstalls()
 	s.observeNpmPackage("vibe-kanban", "vibe-kanban")
 	s.observeNpxPackage("vibe-kanban", "vibe-kanban")
 	s.observeHomebrewFormula("vibe-kanban", "vibe-kanban")

@@ -69,13 +69,14 @@ type Config struct {
 }
 
 type Scanner struct {
-	cfg      Config
-	rep      *model.Report
-	walk     walkResult
-	obs      []versionObs
-	done     map[string]bool // files already scanned for secrets
-	byte     int64           // bytes read for secret scanning
-	ctrPorts map[int]string  // host port -> AI service id, from running containers
+	cfg       Config
+	rep       *model.Report
+	walk      walkResult
+	obs       []versionObs
+	done      map[string]bool // files already scanned for secrets
+	byte      int64           // bytes read for secret scanning
+	ctrPorts  map[int]string  // host port -> AI service id, from running containers
+	libreChat libreChatAuth   // secret-free Discord/OpenID/Azure flags from detected installs
 
 	mu         sync.Mutex    // guards rep.Findings / rep.Coverage notes against the watchdog snapshot
 	abandoned  bool          // the watchdog gave up on the scan goroutine: further adds are dropped
@@ -145,7 +146,7 @@ func Run(cfg Config) *model.Report {
 		{"hygiene", s.checkHygiene},
 		{"models", s.checkModels},
 		{"network", s.checkNetwork},
-		{"versions", s.checkVersions},
+		{"versions", s.checkVersionsAndLibreChat},
 	}
 	var ran []string
 	var ranMu sync.Mutex
@@ -340,21 +341,22 @@ func sortedKeys(m map[string]bool) []string {
 type distInfo struct{ Product, Version, Path string }
 
 type walkResult struct {
-	envFiles      []string
-	mcpFiles      []string
-	dists         []distInfo
-	comfyDirs     []string
-	ruleFiles     []string
-	composeFiles  []string
-	agentSettings []string // project-level .claude/settings*.json (v0.2.4)
-	cursorProject []string // project-level .cursor/permissions.json, cli.json, cli-config.json (v0.2.9)
-	codexProject  []string // project-level .codex/config.toml (v0.2.9)
-	keyJSONs      []string // JSON files whose name suggests a cloud key (v0.2.4)
-	skillRoots    []string // folders named skills/ under .claude, .cursor, .agents, .gemini or .codex (v0.2.6)
-	skillFiles    []string // text files inside skill folders, filled by the skills check; also fed to the secret scan
-	ruleCapHit    bool     // more than maxRuleFiles instruction files were found
-	skillCapHit   bool
-	ggufFiles     []string // .gguf files met by the home walk (v0.2.8)
+	envFiles       []string
+	mcpFiles       []string
+	dists          []distInfo
+	comfyDirs      []string
+	ruleFiles      []string
+	composeFiles   []string
+	libreChatRoots []string // checkout roots whose package.json names LibreChat
+	agentSettings  []string // project-level .claude/settings*.json (v0.2.4)
+	cursorProject  []string // project-level .cursor/permissions.json, cli.json, cli-config.json (v0.2.9)
+	codexProject   []string // project-level .codex/config.toml (v0.2.9)
+	keyJSONs       []string // JSON files whose name suggests a cloud key (v0.2.4)
+	skillRoots     []string // folders named skills/ under .claude, .cursor, .agents, .gemini or .codex (v0.2.6)
+	skillFiles     []string // text files inside skill folders, filled by the skills check; also fed to the secret scan
+	ruleCapHit     bool     // more than maxRuleFiles instruction files were found
+	skillCapHit    bool
+	ggufFiles      []string // .gguf files met by the home walk (v0.2.8)
 }
 
 const (
@@ -486,6 +488,10 @@ func (s *Scanner) doWalk() {
 		case isComposeFile(name):
 			if len(s.walk.composeFiles) < 300 {
 				s.walk.composeFiles = append(s.walk.composeFiles, p)
+			}
+		case name == "package.json" && strings.Contains(strings.ToLower(parent), "librechat"):
+			if len(s.walk.libreChatRoots) < 40 {
+				s.walk.libreChatRoots = append(s.walk.libreChatRoots, filepath.Dir(p))
 			}
 		case isRuleFile(name, parent):
 			if len(s.walk.ruleFiles) < maxRuleFiles {

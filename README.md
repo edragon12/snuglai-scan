@@ -12,7 +12,7 @@
 
 ## What it checks
 
-- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Charmbracelet Crush, Dify, Vibe Kanban, jupyter-mcp-server, Semantic Notes Vault MCP, ByteDance UI-TARS MCP servers, MCP TypeScript SDK, Gmail MCP Server, AdalFlow, Pulumi MCP Server, BentoML, Copilot/Continue/Cline, browser AI extensions, and more)
+- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Charmbracelet Crush, Dify, LibreChat, Vibe Kanban, jupyter-mcp-server, Semantic Notes Vault MCP, ByteDance UI-TARS MCP servers, MCP TypeScript SDK, Gmail MCP Server, AdalFlow, Pulumi MCP Server, BentoML, Copilot/Continue/Cline, browser AI extensions, and more)
 - **Local AI services** that are listening, and whether they are reachable beyond localhost
 - **Origin: null CORS reflection** on already-discovered local AI HTTP services (loopback GET only; `--no-probe` disables it)
 - **Vibe Kanban Host/Origin DNS-rebinding check** on a discovered local Vibe Kanban API (loopback GET only; `--no-probe` disables it)
@@ -256,6 +256,10 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 ## Need a fleet-wide audit?
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
+
+## What's new (unreleased)
+
+- Known-vulnerability checks for LibreChat before 0.9.0: Discord/OpenID authentication bypass (`CVE-2026-162891`) and logged-in Azure `azureOpenAIBasePath` SSRF (`CVE-2026-162898`). Detection uses Docker/compose image tags, git checkouts (`package.json`), and an optional loopback `/api/config` GET. `--no-probe` skips the probe. If a detected install's `.env` or `librechat.yaml` can be read, the finding notes whether Discord or OpenID login appears enabled, without printing config values or secrets.
 
 ## What's new in 0.3.2
 

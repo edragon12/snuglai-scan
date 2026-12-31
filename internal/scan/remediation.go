@@ -710,6 +710,20 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 			"If a vulnerable HTTP listener was reachable beyond localhost, rotate the Pulumi access token and any cloud credentials the server process could use.",
 			"Check the result: the installed package or MCP pin should show " + fixed + " or newer.",
 		}
+	case strings.HasPrefix(id, "LIBRECHAT") && strings.HasSuffix(id, "001"):
+		up = []string{
+			"Upgrade LibreChat to " + fixed + " or later: pull `ghcr.io/danny-avila/librechat:v" + fixed + "` (or newer; pin the tag, not `:latest`), or update a git checkout to the v" + fixed + " release and rebuild.",
+			"Until the upgrade is done, disable Discord and OpenID login (`ALLOW_SOCIAL_LOGIN=false`, and remove Discord/OpenID from `socialLogins` in `librechat.yaml`) or require the identity provider to supply verified emails.",
+			"Keep LibreChat on `127.0.0.1` (publish `127.0.0.1:3080:3080`) unless it must be reachable.",
+			"Check the result: the image tag, checkout `package.json` version, or Settings > About should show " + fixed + " or newer.",
+		}
+	case strings.HasPrefix(id, "LIBRECHAT"):
+		up = []string{
+			"Upgrade LibreChat to " + fixed + " or later: pull `ghcr.io/danny-avila/librechat:v" + fixed + "` (or newer; pin the tag, not `:latest`), or update a git checkout to the v" + fixed + " release and rebuild.",
+			"This issue requires a logged-in LibreChat user. Until the upgrade is done, do not set `AZURE_API_KEY=user_provided`, and do not put secrets in `endpoints.all.headers`.",
+			"Keep LibreChat on `127.0.0.1` (publish `127.0.0.1:3080:3080`) unless it must be reachable.",
+			"Check the result: the image tag, checkout `package.json` version, or Settings > About should show " + fixed + " or newer.",
+		}
 	case strings.HasPrefix(id, "BENTOML"):
 		up = []string{
 			"Only build or containerize Bentos you trust. Do not run `bentoml containerize` or `docker build` on archives from untrusted sources.",
