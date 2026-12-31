@@ -4,6 +4,12 @@ All notable changes to `snuglai-scan` are documented here.
 
 ## Unreleased
 
+### Added
+
+- Opt-in `--pdf [path]` writes a PDF report with the same score, grade, and findings as the HTML report: findings ranked by severity with title, evidence location, impact, and fix, plus `--explain` text when present. Rendering uses the pure-Go `github.com/go-pdf/fpdf` library (MIT), so there is no Chrome or wkhtmltopdf dependency and cross-compiles stay cgo-free. Secret values are redacted with the same scrubber as the HTML and JSON reports.
+- `schedule install --pdf` and `schedule run --pdf` write a timestamped PDF next to the existing scheduled HTML and JSON reports.
+- Opt-in `--slack-pdf` uploads the PDF to Slack with `SNUGLAI_SLACK_BOT_TOKEN` (bot token, `files:write` scope) and `SNUGLAI_SLACK_CHANNEL`. Both are also read from `~/.config/snuglai-scan/notify.env`. Upload uses Slack's external flow (`files.getUploadURLExternal`, POST the bytes, `files.completeUploadExternal`) and a short secret-free initial comment. Incoming-webhook `--notify-slack` text notifications are unchanged and independent. `--notify-on-change` skips the upload when there are 0 new findings and the score did not decrease. The bot token is never logged.
+
 ## 0.3.3 — 2026-12-31
 
 ### Added

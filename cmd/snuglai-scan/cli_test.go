@@ -10,6 +10,24 @@ import (
 	"testing"
 )
 
+func TestExtractPDFArgs(t *testing.T) {
+	rest, p := extractPDFArgs([]string{"--out", "r", "--pdf", "report.pdf", "--slack-pdf"})
+	if strings.Join(rest, " ") != "--out r" {
+		t.Fatalf("rest: %v", rest)
+	}
+	if !p.set || p.path != "report.pdf" || p.beside || !p.slackPDF {
+		t.Fatalf("%+v", p)
+	}
+	_, p = extractPDFArgs([]string{"--pdf", "--notify-on-change"})
+	if !p.set || !p.beside || p.path != "" {
+		t.Fatalf("bare --pdf: %+v", p)
+	}
+	_, p = extractPDFArgs([]string{"--pdf=out/audit.pdf"})
+	if !p.set || p.path != "out/audit.pdf" || p.beside {
+		t.Fatalf("--pdf= path: %+v", p)
+	}
+}
+
 func TestExtractNotifyArgs(t *testing.T) {
 	rest, n := extractNotifyArgs([]string{"--out", "r", "--notify-slack", "https://hooks.slack.com/x", "--notify-on-change", "--email-to", "ops@example.com", "--notify-email"})
 	if strings.Join(rest, " ") != "--out r" {
@@ -40,6 +58,8 @@ func TestHelpMentionsOfflineAndCommands(t *testing.T) {
 		"schedule install|status|remove|run",
 		"check-update",
 		"--notify-slack",
+		"--pdf",
+		"--slack-pdf",
 		"-explain",
 		"-explain-model",
 		"-explain-host",

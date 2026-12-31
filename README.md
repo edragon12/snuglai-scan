@@ -2,13 +2,13 @@
 
 **The open-source CLI behind the [Snuglai AI Risk Audit](https://snuglai.com).**
 
-`snuglai-scan` is a single, static, read-only binary that scans the computer it runs on for AI-related security risks and writes a scored report (HTML + JSON). It is built for small companies that use AI tools and coding agents but don't have an enterprise security team.
+`snuglai-scan` is a single, static, read-only binary that scans the computer it runs on for AI-related security risks and writes a scored report (HTML + JSON, and optionally PDF). It is built for small companies that use AI tools and coding agents but don't have an enterprise security team.
 
 - **Read-only scan.** A scan never installs, changes, or deletes anything it inspects. It only writes its own report files. `schedule install` / `schedule remove` write or delete the OS scheduler job you asked for.
 - **No telemetry.** It does not phone home, upload reports, or auto-update.
-- **Offline by default.** A regular scan is **100% offline**. The only network activity is optional `GET` requests to `127.0.0.1` to identify local AI services (disable with `--no-probe`). Outbound calls happen only if you pass `--notify-*` or run `snuglai-scan check-update`. `--explain` is a separate opt-in that talks only to Ollama on loopback.
+- **Offline by default.** A regular scan is **100% offline**. The only network activity is optional `GET` requests to `127.0.0.1` to identify local AI services (disable with `--no-probe`). Outbound calls happen only if you pass `--notify-*`, `--slack-pdf`, or run `snuglai-scan check-update`. `--explain` is a separate opt-in that talks only to Ollama on loopback.
 - **Secrets are never printed.** For a leaked key it records only the type, file, line number, vendor prefix, length, and a short hash fingerprint.
-- **No dependencies.** Written in Go with the standard library only.
+- **Mostly standard library.** Written in Go. PDF reports use the pure-Go [`github.com/go-pdf/fpdf`](https://github.com/go-pdf/fpdf) library (MIT). There is no Chrome or wkhtmltopdf dependency, and the same binary still cross-compiles for darwin, linux, and windows.
 
 ## What it checks
 
@@ -116,6 +116,7 @@ A default scan never checks for updates. Scheduled scans can opt in with `schedu
 --prepared-by TEXT who prepared the audit, shown on the cover
 --contact TEXT     contact line in the report footer
 --json-only        skip the HTML report
+--pdf [PATH]       also write a PDF report (same score, grade, and findings as the HTML report)
 --no-probe         never contact 127.0.0.1
 --no-docker        do not run `docker ps`
 --exec-versions    run `ollama --version` to read the installed version
@@ -165,7 +166,13 @@ snuglai-scan schedule remove
 
 `--every` is `daily` or `weekly`. `--at` defaults to `09:00`. Each scheduled run writes a new timestamped report and compares it with the previous JSON in that folder (`snuglai-baseline.json`), so you can see new and fixed findings over time. `schedule remove` unloads the job and **does not delete past reports**.
 
-You can pass the same opt-in notification flags to `schedule install`. Webhook URLs and SMTP secrets are stored in `~/.config/snuglai-scan/notify.env` (mode 0600), never on the scheduler command line.
+You can pass the same opt-in notification flags to `schedule install`. Webhook URLs, Slack bot tokens, channel IDs, and SMTP secrets are stored in `~/.config/snuglai-scan/notify.env` (mode 0600), never on the scheduler command line.
+
+`--pdf` on `schedule install` / `schedule run` writes a timestamped PDF next to the HTML and JSON reports in `--out`. `--slack-pdf` uploads that PDF (see [Slack PDF upload](#slack-pdf-upload)). Example launchd / scheduled flag line:
+
+```bash
+snuglai-scan schedule install --every daily --at 09:00 --out ~/snuglai-report --pdf --slack-pdf --notify-slack --notify-on-change
+```
 
 `schedule install --check-update` is also opt-in (default off). When enabled, each scheduled run asks GitHub Releases whether a newer version exists. Network errors are ignored so a failed check never breaks the scan. If an update is available, the CLI log and any Slack/webhook/email notification include a line such as `Update available: vX.Y.Z (current: vA.B.C) — run brew upgrade snuglai-scan or see Releases`. An available update alone does **not** trigger `--notify-on-change`; that gate still looks only at new findings and score changes. When a notification is sent, the update notice is included.
 
@@ -193,7 +200,38 @@ snuglai-scan --out ~/snuglai-report --baseline ~/snuglai-report/previous.json \
   --notify-slack --notify-on-change
 ```
 
-The Slack, webhook, and email **summary** includes the hostname, score/grade, severity counts, baseline new/fixed counts, and the top finding titles. When a scheduled run used `--check-update` and a newer release exists, the summary also includes the update notice. It never includes secret values, credentials, evidence snippets, or file contents. Email attaches the HTML report (already redacted). `--notify-on-change` needs `--baseline`; it skips the send when there are 0 new findings and the score did not decrease. An available update does not override that skip.
+The Slack, webhook, and email **summary** includes the hostname, score/grade, severity counts, baseline new/fixed counts, and the top finding titles. When a scheduled run used `--check-update` and a newer release exists, the summary also includes the update notice. It never includes secret values, credentials, evidence snippets, or file contents. Email attaches the HTML report (already redacted). `--notify-on-change` needs `--baseline`; it skips the send when there are 0 new findings and the score did not decrease. An available update does not override that skip. `--slack-pdf` uses the same skip rule.
+
+### PDF report
+
+`--pdf` writes a PDF with the same score, grade, and findings as the HTML report: each finding ranked by severity, with title, evidence location, impact, and fix, plus the `--explain` text when that flag was used. Secret values stay redacted, using the same scrubber as the HTML and JSON reports.
+
+```bash
+snuglai-scan --out ~/snuglai-report --client "Example Co" --pdf ~/snuglai-report/audit.pdf
+snuglai-scan --out ~/snuglai-report --pdf          # writes next to the HTML and JSON files
+```
+
+A default scan does not write a PDF. `--json-only` still skips HTML; `--pdf` can be combined with it.
+
+### Slack PDF upload
+
+Incoming webhooks cannot upload files. `--notify-slack` still posts the short text summary and is unchanged. `--slack-pdf` is a separate opt-in that uploads the PDF with a Slack bot token.
+
+1. Create a Slack app at [api.slack.com/apps](https://api.slack.com/apps).
+2. Under **OAuth & Permissions**, add the bot token scope `files:write`.
+3. Install the app to the workspace and copy the **Bot User OAuth Token** (`xoxb-…`).
+4. Invite the bot to the destination channel (`/invite @YourApp`).
+5. Copy the channel ID (channel details → the ID that starts with `C`, or `G` for a private channel).
+
+Set the token and channel in the environment, or in `~/.config/snuglai-scan/notify.env` (mode 0600) for scheduled runs:
+
+```bash
+export SNUGLAI_SLACK_BOT_TOKEN=xoxb-...    # never pass the token as a flag
+export SNUGLAI_SLACK_CHANNEL=C0123456789
+snuglai-scan --out ~/snuglai-report --pdf --slack-pdf
+```
+
+`--slack-pdf` writes a PDF if `--pdf` was not already requested, then uploads it with Slack's current external flow (`files.getUploadURLExternal`, POST the bytes, `files.completeUploadExternal`) and a short secret-free summary as the initial comment. The bot token is never logged. Missing `files:write`, `not_in_channel`, and `invalid_auth` produce a clear error. `--notify-on-change` skips the upload when nothing changed.
 
 ### How to hear about updates
 
@@ -233,7 +271,7 @@ AIR-010 [HIGH] OLLAMA_HOST binds Ollama to all/non-loopback interfaces
 Secret values are never printed or stored: only type, location and a hash fingerprint.
 ```
 
-The HTML report opens with an executive summary for business owners (score, grade, top risks in plain English, what to do first), then lists every finding with its location, redacted evidence, impact, and step-by-step fix. It is a single file and can be printed to PDF from any browser. See the [Sample Report](#sample-report) screenshots above.
+The HTML report opens with an executive summary for business owners (score, grade, top risks in plain English, what to do first), then lists every finding with its location, redacted evidence, impact, and step-by-step fix. It is a single file and can be printed to PDF from any browser. `--pdf` writes a native PDF with the same score, grade, and findings. See the [Sample Report](#sample-report) screenshots above.
 
 Learn more about the [Snuglai AI Risk Audit](https://snuglai.com/ai-risk-audit.html).
 
@@ -243,7 +281,7 @@ Learn more about the [Snuglai AI Risk Audit](https://snuglai.com/ai-risk-audit.h
 | --- | --- |
 | Read-only | Does not modify files, settings, services, or installed software |
 | No telemetry | No analytics, no uploads, no automatic update checks |
-| Offline by default | A regular scan makes optional `GET` requests to `127.0.0.1` only. `--notify-*` and `check-update` are the only features that contact other hosts, and only when you opt in. `--explain` is opt-in and talks only to local Ollama on loopback |
+| Offline by default | A regular scan makes optional `GET` requests to `127.0.0.1` only. `--notify-*`, `--slack-pdf`, and `check-update` are the only features that contact other hosts, and only when you opt in. `--explain` is opt-in and talks only to local Ollama on loopback |
 | Secret redaction | Secret values are never printed or written to reports |
 | Confidential reports | Reports include hostname, username, file paths, and local network details. Share them only with the computer's owner |
 
@@ -256,6 +294,10 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 ## Need a fleet-wide audit?
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
+
+## What's new (unreleased)
+
+- Opt-in `--pdf` writes a PDF report with the same score, grade, and findings as the HTML report. `--slack-pdf` uploads that PDF with a Slack bot token (`files:write`) and channel ID. Incoming-webhook text notifications are unchanged. See [PDF report](#pdf-report) and [Slack PDF upload](#slack-pdf-upload).
 
 ## What's new in 0.3.3
 

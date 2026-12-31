@@ -6,7 +6,7 @@ By contributing, you agree that your contributions are licensed under the [Apach
 
 ## Development setup
 
-Requirements: Go 1.22 or later. The scanner uses only the Go standard library, so there are no third-party dependencies to install.
+Requirements: Go 1.22 or later. PDF reports use `github.com/go-pdf/fpdf` (MIT); other packages use the Go standard library.
 
 ```bash
 git clone https://github.com/edragon12/snuglai-scan.git
@@ -36,9 +36,9 @@ Run the end-to-end leak check (builds a fixture home with planted **fake** secre
 | `internal/scan/` | Checks (apps, services, secrets, MCP, skills, agents, models, containers, network, vulnerabilities) |
 | `internal/scan/vulns.json` | Curated vulnerability table (embedded at build time) |
 | `internal/redact/` | Secret scrubbing applied to all output |
-| `internal/report/` | HTML, JSON, and terminal report rendering |
+| `internal/report/` | HTML, JSON, PDF, and terminal report rendering |
 | `internal/schedule/` | Native OS scheduled-scan templates and install/status/remove |
-| `internal/notify/` | Opt-in Slack, webhook, and email notifications |
+| `internal/notify/` | Opt-in Slack, webhook, email, and Slack PDF notifications |
 | `internal/updatecheck/` | Opt-in GitHub Releases update check |
 | `internal/explain/` | Opt-in plain-English finding rewrites via local loopback Ollama |
 | `internal/fixture/` | Test fixture data |
@@ -49,8 +49,8 @@ Run the end-to-end leak check (builds a fixture home with planted **fake** secre
 These are hard requirements. Tests enforce most of them.
 
 1. **Read-only.** A check must never write, modify, delete, or execute the files it inspects. The only files a scan writes are its own reports. Scheduler files are written only by `schedule install` / `schedule remove`.
-2. **No network beyond localhost on a default scan.** A regular scan must never contact remote hosts. Localhost probes must stay `GET` requests to `127.0.0.1` and must respect `--no-probe`. Outbound calls are allowed only for explicit opt-in paths: `--notify-*`, `snuglai-scan check-update`, and scheduled scans installed with `--check-update`. `--explain` is opt-in and may contact Ollama only on loopback; it must never pull a model or send paths, evidence, or secrets.
-3. **Never output a secret.** Report only the secret type, path (home shown as `~`), line number, vendor prefix, length, and a short hash fingerprint. Pass strings through the redaction package.
+2. **No network beyond localhost on a default scan.** A regular scan must never contact remote hosts. Localhost probes must stay `GET` requests to `127.0.0.1` and must respect `--no-probe`. Outbound calls are allowed only for explicit opt-in paths: `--notify-*`, `--slack-pdf`, `snuglai-scan check-update`, and scheduled scans installed with `--check-update`. `--explain` is opt-in and may contact Ollama only on loopback; it must never pull a model or send paths, evidence, or secrets.
+3. **Never output a secret.** Report only the secret type, path (home shown as `~`), line number, vendor prefix, length, and a short hash fingerprint. Pass strings through the redaction package. PDF reports use the same scrubber; tests plant a fake secret and assert it does not appear in the PDF bytes.
 4. **Never hang.** Reads of files and folders must use the existing timeouts, and the overall `--timeout` must be respected.
 5. **Keep the JSON schema stable.** Add fields; do not rename or remove existing ones.
 

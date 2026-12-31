@@ -93,7 +93,7 @@ func Install(h Host, spec Spec) error {
 	if err := os.MkdirAll(spec.Out, 0o700); err != nil {
 		return fmt.Errorf("cannot create output directory: %w", err)
 	}
-	if spec.NotifySlack || spec.NotifyWebhook || spec.NotifyEmail {
+	if spec.NotifySlack || spec.NotifyWebhook || spec.NotifyEmail || spec.SlackPDF {
 		if err := WriteNotifyEnv(h.Home, h.getenv); err != nil {
 			return err
 		}
