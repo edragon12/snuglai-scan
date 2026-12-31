@@ -1,4 +1,4 @@
-# snuglai-scan v0.3.2 - the scanner behind the Snuglai AI Risk Audit (spec)
+# snuglai-scan v0.3.3 - the scanner behind the Snuglai AI Risk Audit (spec)
 
 Owner: Snuglai (snuglai.com). Product name: **Snuglai AI Risk Audit**; command: `snuglai-scan`.
 

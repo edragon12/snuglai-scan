@@ -4,6 +4,8 @@ All notable changes to `snuglai-scan` are documented here.
 
 ## Unreleased
 
+## 0.3.3 — 2026-12-31
+
 ### Added
 
 - Opt-in `--explain` rewrites each critical and high finding in plain English using a model already installed in local Ollama. Deterministic rules still decide every finding, severity, and score. The explanation is a readable layer on top, shown in the HTML report under the original fix steps and as optional `explanation` / `explanation_model` fields in JSON.
@@ -19,6 +21,11 @@ All notable changes to `snuglai-scan` are documented here.
 - The `--explain` prompt asks for about 40–80 words in 2–4 sentences. The hard cap is 120 words and 900 characters so good answers from larger models are kept. Invented-token checks are unchanged.
 - When `--explain` drops a rewrite, the single stderr note includes a short reason such as empty reply, too long, invented fix text, or timed out. Model text and finding data are never printed there.
 - `service.origin-null-cors` uses Magnitude CLI wording (`runBash`, 0.1.4) only when the detected service is Magnitude CLI. Other services such as Open WebUI get generic impact and remediation: a page could read responses from the local service; upgrade to a release that rejects `Origin: null`; keep it bound to `127.0.0.1`; avoid untrusted sites.
+
+### Changed
+
+- Source builds report `0.3.3`.
+- `scripts/build.sh` defaults `VERSION` to `0.3.3`.
 
 ## 0.3.2 — 2026-12-30
 
