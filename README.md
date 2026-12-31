@@ -253,7 +253,7 @@ Exit codes: `0` ok, `1` error, `2` findings at or above `--fail-on`.
 Terminal summary from a demo machine with planted issues (shortened):
 
 ```
-Snuglai AI Risk Audit  (snuglai-scan v0.3.3)
+Snuglai AI Risk Audit  (snuglai-scan v0.3.4)
 Client: Example Co
 
 AI risk score: 0/100 (grade F)
@@ -295,9 +295,9 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
 
-## What's new (unreleased)
+## What's new in 0.3.4
 
-- Opt-in `--pdf` writes a PDF report with the same score, grade, and findings as the HTML report. `--slack-pdf` uploads that PDF with a Slack bot token (`files:write`) and channel ID. Incoming-webhook text notifications are unchanged. See [PDF report](#pdf-report) and [Slack PDF upload](#slack-pdf-upload).
+- Opt-in `--pdf` writes a PDF report with the same score, grade, and findings as the HTML report. `--slack-pdf` uploads that PDF with a Slack bot token (`files:write`) and channel ID. Incoming-webhook text notifications are unchanged. See [PDF report](#pdf-report), [Slack PDF upload](#slack-pdf-upload), and [CHANGELOG.md](CHANGELOG.md).
 
 ## What's new in 0.3.3
 

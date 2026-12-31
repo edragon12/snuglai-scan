@@ -10,7 +10,7 @@ import (
 
 func TestHTMLEscapesExplanationAndLabelsLocalModel(t *testing.T) {
 	r := &model.Report{
-		Schema: "snuglai-scan/1", Tool: "snuglai-scan", Version: "0.3.3",
+		Schema: "snuglai-scan/1", Tool: "snuglai-scan", Version: "0.3.4",
 		Score: 50, Grade: "D",
 		Counts: map[string]int{"critical": 1, "high": 0, "medium": 0, "low": 0, "info": 0},
 		Findings: []model.Finding{{
@@ -54,7 +54,7 @@ func TestHTMLEscapesExplanationAndLabelsLocalModel(t *testing.T) {
 
 func TestHTMLAndJSONOmitExplanationByDefault(t *testing.T) {
 	r := &model.Report{
-		Schema: "snuglai-scan/1", Tool: "snuglai-scan", Version: "0.3.3",
+		Schema: "snuglai-scan/1", Tool: "snuglai-scan", Version: "0.3.4",
 		Score: 100, Grade: "A",
 		Counts: map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0},
 		Findings: []model.Finding{{
