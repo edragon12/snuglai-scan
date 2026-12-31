@@ -32,7 +32,7 @@ var imageDefs = []imageDef{
 	{regexp.MustCompile(`localai`), "", "LocalAI", ""},
 	{regexp.MustCompile(`flowise`), "", "Flowise", ""},
 	{regexp.MustCompile(`anythingllm`), "", "AnythingLLM", ""},
-	{regexp.MustCompile(`librechat`), "", "LibreChat", ""},
+	{regexp.MustCompile(`librechat`), "librechat", "LibreChat", "librechat"},
 	{regexp.MustCompile(`invokeai`), "", "InvokeAI", ""},
 	{regexp.MustCompile(`tabbyml|/tabby$`), "", "Tabby", ""},
 	{regexp.MustCompile(`lobe-?chat`), "", "LobeChat", ""},

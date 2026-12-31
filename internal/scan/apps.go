@@ -89,6 +89,8 @@ var appDefs = []appDef{
 		"windows": {"~/.config/crush", "~/AppData/Local/crush", "~/AppData/Roaming/npm/crush", "~/AppData/Roaming/npm/crush.cmd", "bin:crush.exe"}}},
 	{ID: "dify", Name: "Dify", Kind: "ai-server", Product: "dify", Paths: map[string][]string{
 		"*": {"~/dify", "~/.dify", "~/src/dify", "~/projects/dify"}}},
+	{ID: "librechat", Name: "LibreChat", Kind: "ai-server", Product: "librechat", Paths: map[string][]string{
+		"*": {"~/LibreChat", "~/librechat", "~/src/LibreChat", "~/src/librechat", "~/projects/LibreChat", "~/projects/librechat"}}},
 	{ID: "vibe-kanban", Name: "Vibe Kanban", Kind: "agent-cli", Product: "vibe-kanban", Paths: map[string][]string{
 		"*":       {"~/.vibe-kanban", "bin:vibe-kanban"},
 		"windows": {"~/.vibe-kanban", "~/AppData/Roaming/npm/vibe-kanban", "~/AppData/Roaming/npm/vibe-kanban.cmd", "bin:vibe-kanban.exe", "bin:vibe-kanban.cmd"}}},
@@ -197,7 +199,7 @@ func (s *Scanner) checkApps() {
 		}
 	}
 	s.collectCLIPackageVersions()
-	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true, "ui-tars-mcp": true, "mcp-typescript-sdk": true, "gmail-mcp": true, "adalflow": true, "adalflow-runtime": true, "adalflow-common": true, "pulumi-mcp": true, "bentoml": true}
+	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "librechat": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true, "ui-tars-mcp": true, "mcp-typescript-sdk": true, "gmail-mcp": true, "adalflow": true, "adalflow-runtime": true, "adalflow-common": true, "pulumi-mcp": true, "bentoml": true}
 	for _, o := range s.obs {
 		if !cliProducts[o.Product] || o.Version == "" {
 			continue

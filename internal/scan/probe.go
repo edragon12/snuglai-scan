@@ -18,6 +18,7 @@ type ProbeResult struct {
 	Version string   // version string reported by the service, if any
 	Reached bool     // something answered HTTP
 	Trace   []string // one line per request, for troubleshooting
+	Config  []byte   // optional identification document; callers must not print secrets from it
 }
 
 const (
@@ -229,6 +230,19 @@ func (p *prober) probeOne(id string) (ProbeResult, bool) {
 			return ok("")
 		}
 		if c, b := p.get("/sse"); c > 0 && pulumiMCPBody(b) {
+			return ok("")
+		}
+	case "librechat":
+		// Identification only: unauthenticated GET. Never login or auth bypass.
+		// Version is taken only when /api/config exposes a parseable version.
+		if c, b := p.get("/api/config"); c > 0 && libreChatConfigBody(b) {
+			r, found := ok(libreChatVersionFromConfig(b))
+			if found {
+				r.Config = b
+			}
+			return r, found
+		}
+		if c, b := p.get("/"); c == 200 && strings.Contains(low(b), "librechat") {
 			return ok("")
 		}
 	}
