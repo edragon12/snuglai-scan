@@ -55,19 +55,35 @@ func PDF(r *model.Report) ([]byte, error) {
 	})
 
 	doc.AddPage()
+	logoDrawn := false
+	const logoSize = 12.0
 	if len(logoPNG) > 0 {
 		opt := fpdf.ImageOptions{ImageType: "PNG", ReadDpi: true}
 		_ = doc.RegisterImageOptionsReader("snuglai-logo", opt, bytes.NewReader(logoPNG))
 		if doc.Err() {
 			doc.ClearError()
 		} else {
-			doc.ImageOptions("snuglai-logo", pdfLeft, pdfTop, 12, 12, false, opt, 0, "")
-			doc.SetXY(pdfLeft+15, pdfTop)
+			doc.ImageOptions("snuglai-logo", pdfLeft, pdfTop, logoSize, logoSize, false, opt, 0, "")
+			doc.SetXY(pdfLeft+logoSize+3, pdfTop)
+			logoDrawn = true
 		}
 	}
 	doc.SetFont("Helvetica", "B", 18)
 	doc.SetTextColor(2, 12, 39)
-	doc.CellFormat(width-15, 8, safe("Snuglai AI Risk Audit"), "", 1, "L", false, 0, "")
+	titleW := width
+	if logoDrawn {
+		titleW = width - logoSize - 3
+	}
+	doc.CellFormat(titleW, 8, safe("Snuglai AI Risk Audit"), "", 1, "L", false, 0, "")
+	// The title sits beside the logo; the subtitle is full width, so start it
+	// below the logo instead of letting the logo cover the first words.
+	if logoDrawn {
+		logoBottom := pdfTop + logoSize
+		if doc.GetY() < logoBottom+1.5 {
+			doc.SetY(logoBottom + 1.5)
+		}
+	}
+	doc.SetX(pdfLeft)
 	doc.SetFont("Helvetica", "", 10)
 	doc.SetTextColor(88, 98, 116)
 	sub := "Endpoint security review of AI tools, services, keys and assistant settings"
