@@ -58,6 +58,9 @@ td.mono{white-space:nowrap}
 table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11.5px;text-transform:uppercase;color:var(--mut);letter-spacing:.05em}
 tr{break-inside:avoid}
 .fix{background:#effaf3;border:1px solid #cfeedc;border-radius:6px;padding:8px 10px}
+.plain{background:#f3f7ff;border:1px solid #d5e2f5;border-radius:6px;padding:8px 10px;margin-top:10px}
+.plain p{margin:0}
+.plain .note{margin-top:6px}
 .steps{margin:8px 0 0;padding:0;list-style:none;counter-reset:s}
 .steps li{counter-increment:s;position:relative;padding:5px 0 5px 32px;border-bottom:1px dashed var(--line);break-inside:avoid}
 .steps li:last-child{border-bottom:0}
@@ -159,6 +162,7 @@ tr{break-inside:avoid}
 <h4>Why it matters</h4><p>{{.Impact}}</p>
 <h4>How to fix</h4><p class="fix"><b>In short:</b> {{.Fix}}</p>
 {{if .Remediation}}<ol class="steps">{{range .Remediation}}<li>{{steps .}}</li>{{end}}</ol>{{end}}
+{{if .Explanation}}<div class="plain"><h4>In plain English</h4><p>{{.Explanation}}</p><p class="note">AI-written by a local model ({{.ExplanationModel}}). This text may be imperfect. The finding, severity, and fix steps above come from the scanner rules.</p></div>{{end}}
 {{if .Refs}}<h4>References</h4><p>{{join .Refs ", "}}</p>{{end}}
 </div></div>{{end}}{{end}}
 

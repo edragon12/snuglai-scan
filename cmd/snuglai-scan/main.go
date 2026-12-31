@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"snuglai-scan/internal/explain"
 	"snuglai-scan/internal/model"
 	"snuglai-scan/internal/notify"
 	"snuglai-scan/internal/report"
@@ -76,6 +77,9 @@ func runScan(args []string, extra scanRunOpts) int {
 	companyDomain := fs.String("company-domain", "", "company email domain (e.g. acme.com); when set, a default git identity (user.email) outside it is reported")
 	timeout := fs.Duration("timeout", 5*time.Minute, "overall time limit for the scan; when it is reached a partial report is written (0 = no limit)")
 	baseline := fs.String("baseline", "", "previous snuglai-scan JSON report to compare with: adds a baseline_diff section (new, fixed, still open findings and score change) to the reports")
+	explainOn := fs.Bool("explain", false, "opt-in: rewrite critical and high findings in plain English using a model already installed in local Ollama (loopback only; never pulls a model)")
+	explainModel := fs.String("explain-model", "", "Ollama model name for --explain (default: a sensible installed model)")
+	explainHost := fs.String("explain-host", "", "Ollama host for --explain (loopback only; default: OLLAMA_HOST or 127.0.0.1:11434)")
 	showVer := fs.Bool("version", false, "print version and exit")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, `snuglai-scan %s - Snuglai AI Risk Audit scanner (one-shot, read-only, local-only, no telemetry)
@@ -184,6 +188,12 @@ Done-for-you AI Risk Audit for teams and businesses: https://snuglai.com/ai-risk
 
 	if baselineRep != nil {
 		rep.BaselineDiff = report.Compare(rep, baselineRep, *baseline)
+	}
+	if *explainOn {
+		er := explain.Apply(rep, explain.Options{Host: *explainHost, Model: *explainModel})
+		if er.Note != "" {
+			fmt.Fprintln(os.Stderr, er.Note)
+		}
 	}
 	if err := os.MkdirAll(*out, 0o700); err != nil {
 		fmt.Fprintf(os.Stderr, "snuglai-scan: cannot create output directory: %v\n", err)

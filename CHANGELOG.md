@@ -4,6 +4,12 @@ All notable changes to `snuglai-scan` are documented here.
 
 ## Unreleased
 
+### Added
+
+- Opt-in `--explain` rewrites each critical and high finding in plain English using a model already installed in local Ollama. Deterministic rules still decide every finding, severity, and score. The explanation is a readable layer on top, shown in the HTML report under the original fix steps and as optional `explanation` / `explanation_model` fields in JSON.
+- `--explain-model` selects an installed Ollama model. If omitted, snuglai-scan picks a sensible installed default and names it on stderr. `--explain-host` may point at a loopback Ollama address; a non-loopback `--explain-host` or `OLLAMA_HOST` is refused and the scan continues without explanations.
+- `--explain` talks only to loopback (`127.0.0.1` / `localhost`, default port 11434), never pulls or downloads a model, and never sends finding paths, evidence, file contents, hostnames, or usernames. The prompt is passed through the existing redaction helpers. Model output that invents a command, version number, URL, or package name not present in that finding's own fix or remediation text is discarded. If Ollama is missing, slow, or errors, the scan still writes the normal report.
+
 ## 0.3.2 — 2026-12-30
 
 ### Added

@@ -6,7 +6,7 @@
 
 - **Read-only scan.** A scan never installs, changes, or deletes anything it inspects. It only writes its own report files. `schedule install` / `schedule remove` write or delete the OS scheduler job you asked for.
 - **No telemetry.** It does not phone home, upload reports, or auto-update.
-- **Offline by default.** A regular scan is **100% offline**. The only network activity is optional `GET` requests to `127.0.0.1` to identify local AI services (disable with `--no-probe`). Outbound calls happen only if you pass `--notify-*` or run `snuglai-scan check-update`.
+- **Offline by default.** A regular scan is **100% offline**. The only network activity is optional `GET` requests to `127.0.0.1` to identify local AI services (disable with `--no-probe`). Outbound calls happen only if you pass `--notify-*` or run `snuglai-scan check-update`. `--explain` is a separate opt-in that talks only to Ollama on loopback.
 - **Secrets are never printed.** For a leaked key it records only the type, file, line number, vendor prefix, length, and a short hash fingerprint.
 - **No dependencies.** Written in Go with the standard library only.
 
@@ -122,8 +122,30 @@ A default scan never checks for updates. Scheduled scans can opt in with `schedu
 --fail-on SEV      exit 2 if any finding is at or above info|low|medium|high|critical
 --timeout DUR      overall time limit (default 5m); writes a partial report if reached
 --baseline FILE    compare with a previous snuglai-scan JSON report and add "Changes since baseline"
+--explain          opt-in: rewrite critical and high findings in plain English with a local Ollama model
+--explain-model    installed Ollama model to use with --explain (default: a sensible installed model)
+--explain-host     loopback Ollama address for --explain (default: OLLAMA_HOST or 127.0.0.1:11434)
 --quiet --no-color --version
 ```
+
+### Plain-English explanations (`--explain`)
+
+`--explain` is **off by default**. A scan without it stays fully offline (apart from optional localhost probes) and writes the same reports as before.
+
+When you pass `--explain`, `snuglai-scan` asks a model **already installed** in your local Ollama to rewrite each **critical and high** finding in plain English: what it means, why it matters, and what to do first. The scanner's rules still decide every finding, severity, and score. The model cannot add, hide, reorder, or re-score findings. If Ollama is missing, slow, has no models, or returns unusable text, the scan still finishes and writes the normal report.
+
+```bash
+snuglai-scan --out ~/snuglai-report --explain
+snuglai-scan --out ~/snuglai-report --explain --explain-model llama3.2:3b
+```
+
+Privacy for `--explain`:
+
+- It talks only to Ollama on loopback (`127.0.0.1` or `localhost`, default port 11434). A non-loopback `OLLAMA_HOST` or `--explain-host` is refused.
+- It never downloads or pulls a model.
+- It sends only the finding title, severity, impact, fix, and remediation text. It does **not** send file paths, line numbers, evidence, file contents, hostnames, usernames, or secret values. The prompt is also passed through the scanner's redaction helpers.
+- The HTML report shows each accepted rewrite in an **In plain English** box under the original fix steps, labeled as AI-written by the named local model and possibly imperfect. JSON reports add optional `explanation` and `explanation_model` fields. Slack, webhook, and email summaries are unchanged.
+
 
 ### Scheduled scans
 
@@ -221,7 +243,7 @@ Learn more about the [Snuglai AI Risk Audit](https://snuglai.com/ai-risk-audit.h
 | --- | --- |
 | Read-only | Does not modify files, settings, services, or installed software |
 | No telemetry | No analytics, no uploads, no automatic update checks |
-| Offline by default | A regular scan makes optional `GET` requests to `127.0.0.1` only. `--notify-*` and `check-update` are the only features that contact other hosts, and only when you opt in |
+| Offline by default | A regular scan makes optional `GET` requests to `127.0.0.1` only. `--notify-*` and `check-update` are the only features that contact other hosts, and only when you opt in. `--explain` is opt-in and talks only to local Ollama on loopback |
 | Secret redaction | Secret values are never printed or written to reports |
 | Confidential reports | Reports include hostname, username, file paths, and local network details. Share them only with the computer's owner |
 
