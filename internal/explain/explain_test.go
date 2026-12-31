@@ -39,7 +39,7 @@ func sampleFinding() model.Finding {
 
 func sampleReport() *model.Report {
 	r := &model.Report{
-		Schema: "snuglai-scan/1", Tool: "snuglai-scan", Version: "0.3.3",
+		Schema: "snuglai-scan/1", Tool: "snuglai-scan", Version: "0.3.4",
 		Score: 63, Grade: "C",
 		Counts: map[string]int{"critical": 1, "high": 1, "medium": 1, "low": 0, "info": 0},
 		Findings: []model.Finding{
