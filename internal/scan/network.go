@@ -33,6 +33,16 @@ var netCommands = map[string][]string{
 	"netstat_rn": {"netstat", "-rn", "-f", "inet"},
 	"arp_an":     {"arp", "-an"},
 	"scutil_dns": {"scutil", "--dns"},
+	// Connection map and firewall: still read-only, never sudo.
+	"lsof_listen":            {"lsof", "-nP", "-iTCP", "-sTCP:LISTEN"},
+	"lsof_established":       {"lsof", "-nP", "-iTCP", "-sTCP:ESTABLISHED"},
+	"netstat_tcp":            {"netstat", "-an", "-p", "tcp"},
+	"netstat_win":            {"netstat", "-ano", "-p", "TCP"},
+	"socketfilterfw_global":  {"/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"},
+	"socketfilterfw_stealth": {"/usr/libexec/ApplicationFirewall/socketfilterfw", "--getstealthmode"},
+	"ufw_status":             {"ufw", "status"},
+	"nft_tables":             {"nft", "list", "tables"},
+	"netsh_fw":               {"netsh", "advfirewall", "show", "currentprofile"},
 }
 
 var extraBinDirs = []string{"/sbin", "/usr/sbin", "/usr/bin", "/bin", "/usr/local/bin", "/opt/homebrew/bin"}
@@ -572,6 +582,7 @@ func (s *Scanner) checkNetwork() {
 		used("docker networks")
 	}
 	s.rep.Network = n
+	s.attachConnectionMap(n)
 }
 
 // dockerNetworks lists Docker networks (read-only `docker network inspect`) or, failing that,

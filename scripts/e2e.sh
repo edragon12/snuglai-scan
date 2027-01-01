@@ -23,7 +23,14 @@ grep -q "<svg" "$W"/out/*.html || { echo "network diagram missing from HTML"; ex
 grep -q "haven't talked to this computer recently" "$W"/out/*.html || { echo "network caveat missing"; exit 1; }
 red=$(grep -o 'class="svc-exposed"' "$W"/out/*.html | wc -l)
 [ "$red" -ge 2 ] || { echo "expected >=2 red (exposed) services in diagram, got $red"; exit 1; }
-if grep -qi "<script" "$W"/out/*.html; then echo "script tag in report"; exit 1; fi
+if grep -qi "<script" "$W"/out/*.html; then
+  if ! grep -q 'id="snuglai-connmap-js"' "$W"/out/*.html; then echo "script tag in report"; exit 1; fi
+  extra=$(grep -oi "<script" "$W"/out/*.html | wc -l)
+  [ "$extra" -eq 2 ] || { echo "unexpected script tags in report: $extra"; exit 1; }
+fi
+grep -q "Connection map" "$W"/out/*.html || { echo "connection map missing from HTML"; exit 1; }
+grep -q "Connections (plain table)" "$W"/out/*.html || { echo "connection table missing from HTML"; exit 1; }
+python3 -c "import json;d=json.load(open('$(ls "$W"/out/*.json)'));cm=d['network']['connection_map'];assert cm['nodes'] and cm['edges'] and cm['firewall']['status'];print('connection map: nodes',len(cm['nodes']),'edges',len(cm['edges']),'firewall',cm['firewall']['status'])"
 python3 -c "import json;d=json.load(open('$(ls "$W"/out/*.json)'));n=d['network'];assert n['default_gateway'] and n['neighbors'] and n['macs_masked'];print('network: gateway',n['default_gateway'],'neighbors',len(n['neighbors']),'red services',$red)"
 # IPv6: hidden by default in HTML (tag instead), full in JSON, restored by --show-ipv6; v6-exposed service stays visible
 if grep -q "fd7a:115c" "$W"/out/*.html || grep -q "2001:db8" "$W"/out/*.html; then echo "IPv6 address visible in default HTML"; exit 1; fi

@@ -195,13 +195,20 @@ func Build(dir, goos string) (*Planted, error) {
 	tcp := hdr +
 		"   0: 00000000:2CAA 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 11111 1 0000000000000000 100 0 0 10 0\n" + // 11434 all
 		"   1: 0100007F:1EB4 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 22222 1 0000000000000000 100 0 0 10 0\n" + // 7860 loopback
-		"   2: 0100007F:1FFC 0100007F:9999 01 00000000:00000000 00:00000000 00000000  1000        0 33333 1 0000000000000000 100 0 0 10 0\n" + // 8188 ESTABLISHED (ignored)
-		"   3: 0100007F:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 44444 1 0000000000000000 100 0 0 10 0\n" // ssh port 22, not AI
+		"   2: 0100007F:1FFC 0100007F:9999 01 00000000:00000000 00:00000000 00000000  1000        0 33333 1 0000000000000000 100 0 0 10 0\n" + // 8188 ESTABLISHED
+		"   3: 0100007F:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 44444 1 0000000000000000 100 0 0 10 0\n" + // ssh port 22, not AI
+		"   4: 0100007F:0FA0 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 77777 1 0000000000000000 100 0 0 10 0\n" + // 4000 LiteLLM loopback
+		"   5: 00000000:162E 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 88888 1 0000000000000000 100 0 0 10 0\n" + // 5678 n8n all interfaces
+		"   6: 0100007F:C001 0100007F:2CAA 01 00000000:00000000 00:00000000 00000000  1000        0 91001 1 0000000000000000 100 0 0 10 0\n" + // Open WebUI -> Ollama
+		"   7: 0100007F:C002 0100007F:2CAA 01 00000000:00000000 00:00000000 00000000  1000        0 91002 1 0000000000000000 100 0 0 10 0\n" + // Open WebUI -> Ollama (repeat)
+		"   8: 2A01A8C0:0BB8 5801A8C0:D431 01 00000000:00000000 00:00000000 00000000  1000        0 91004 1 0000000000000000 100 0 0 10 0\n" + // 192.168.1.42:3000 <- 192.168.1.88
+		"   9: 67666564:2CAA 14016664:E20C 01 00000000:00000000 00:00000000 00000000  1000        0 91005 1 0000000000000000 100 0 0 10 0\n" // 100.101.102.103:11434 <- 100.102.1.20
 	tcp6 := hdr +
 		"   0: 00000000000000000000000000000000:0BB8 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 55555 1 0000000000000000 100 0 0 10 0\n" + // 3000 ::
 		"   1: 00000000000000000000000001000000:1F90 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 66666 1 0000000000000000 100 0 0 10 0\n" // 8080 ::1
 	b.write(filepath.Join(sys, "proc/net/tcp"), tcp, 0o444)
 	b.write(filepath.Join(sys, "proc/net/tcp6"), tcp6, 0o444)
+	writeProcOwners(b, sys)
 	p.MACs = netMACs
 	writeNetFixture(b, sys, goos)
 
@@ -285,7 +292,67 @@ func writeNetFixture(b *builder, sys, goos string) {
 		b.write(filepath.Join(sys, "etc/resolv.conf"), LinuxResolvConf, 0o644)
 	}
 	b.write(filepath.Join(cmds, "docker_network.txt"), dockerNets, 0o644)
+	b.write(filepath.Join(cmds, "socketfilterfw_global.txt"), "Firewall is enabled. (State = 1)\n", 0o644)
+	b.write(filepath.Join(cmds, "socketfilterfw_stealth.txt"), "Firewall stealth mode is on\n", 0o644)
+	b.write(filepath.Join(cmds, "ufw_status.txt"), "Status: active\n", 0o644)
+	b.write(filepath.Join(cmds, "nft_tables.txt"), "table inet filter\n", 0o644)
+	b.write(filepath.Join(cmds, "lsof_established.txt"), darwinLsofEstablished, 0o644)
+	b.write(filepath.Join(cmds, "netstat_win.txt"), winNetstatEstablished, 0o644)
+	if goos != "darwin" {
+		b.write(filepath.Join(sys, "etc/ufw/ufw.conf"), "ENABLED=yes\n", 0o644)
+	}
 }
+
+func writeProcOwners(b *builder, sys string) {
+	owners := []struct {
+		pid, comm, cmd, inode string
+	}{
+		{"1101", "ollama", "/usr/local/bin/ollama serve", "11111"},
+		{"1102", "python", "python langflow", "22222"},
+		{"1103", "node", "node /opt/open-webui/backend/open-webui serve", "55555"},
+		{"1104", "litellm", "litellm --port 4000", "77777"},
+		{"1105", "n8n", "n8n start", "88888"},
+		{"1103", "node", "node /opt/open-webui/backend/open-webui serve", "91001"},
+		{"1103", "node", "node /opt/open-webui/backend/open-webui serve", "91002"},
+		{"1103", "node", "node /opt/open-webui/backend/open-webui serve", "91004"},
+		{"1101", "ollama", "/usr/local/bin/ollama serve", "91005"},
+	}
+	seen := map[string]bool{}
+	for _, o := range owners {
+		dir := filepath.Join(sys, "proc", o.pid)
+		if !seen[o.pid] {
+			b.write(filepath.Join(dir, "comm"), o.comm+"\n", 0o444)
+			b.write(filepath.Join(dir, "cmdline"), strings.ReplaceAll(o.cmd, " ", "\x00"), 0o444)
+			seen[o.pid] = true
+		}
+		fd := filepath.Join(dir, "fd", o.inode)
+		if b.err != nil {
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(fd), 0o755); err != nil {
+			b.err = err
+			return
+		}
+		_ = os.Remove(fd)
+		if err := os.Symlink("socket:["+o.inode+"]", fd); err != nil {
+			// Windows may refuse symlinks; Linux fixture scans still work without owners.
+			continue
+		}
+	}
+}
+
+const darwinLsofEstablished = `COMMAND     PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+node       1103 demo   12u  IPv4 0x1                 0t0  TCP 127.0.0.1:49153->127.0.0.1:11434 (ESTABLISHED)
+node       1103 demo   13u  IPv4 0x2                 0t0  TCP 127.0.0.1:49154->127.0.0.1:11434 (ESTABLISHED)
+ollama     1101 demo   14u  IPv4 0x3                 0t0  TCP 192.168.1.42:11434->192.168.1.88:54321 (ESTABLISHED)
+ollama     1101 demo   15u  IPv4 0x4                 0t0  TCP 100.101.102.103:11434->100.102.1.20:57868 (ESTABLISHED)
+`
+
+const winNetstatEstablished = `  TCP    127.0.0.1:49153    127.0.0.1:11434    ESTABLISHED    1103
+  TCP    127.0.0.1:49154    127.0.0.1:11434    ESTABLISHED    1103
+  TCP    192.168.1.42:11434    192.168.1.88:54321    ESTABLISHED    1101
+  TCP    100.101.102.103:11434    100.102.1.20:57868    ESTABLISHED    1101
+`
 
 func linuxNeigh(m map[string]string) string {
 	return "192.168.1.1 dev enp3s0 lladdr " + m["gateway"] + " REACHABLE\n" +

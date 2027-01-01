@@ -3,7 +3,7 @@ package report
 const htmlTemplate = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'">
 <title>Snuglai AI Risk Audit{{if .R.Client}} - {{.R.Client}}{{end}} - {{.R.Host.Hostname}}</title>
 <style>
 @page{size:A4;margin:16mm 14mm 20mm}
@@ -66,6 +66,17 @@ tr{break-inside:avoid}
 .steps li:last-child{border-bottom:0}
 .steps li:before{content:counter(s);position:absolute;left:0;top:6px;width:22px;height:22px;border-radius:50%;background:var(--teal);color:#fff;font-weight:700;text-align:center;line-height:22px;font-size:12px}
 .note{font-size:13px;color:var(--mut)}.warn{background:#fff8e6;border:1px solid #f3dfa2;border-radius:8px;padding:10px 14px;font-size:13px;margin-top:12px}
+.connmap{margin-top:14px}.connfilters{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 10px;font-size:13.5px}
+.connfilters label{display:flex;gap:6px;align-items:center}
+.connlayout{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:12px;align-items:start}
+.conncanvas{border:1px solid var(--line);border-radius:10px;background:#fbfcfe;overflow:auto;min-height:280px}
+.conndetail{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;min-height:120px;font-size:13px}
+.conndetail a{color:var(--blue)}
+.conntable{margin-top:12px}.conntable caption{text-align:left;font-weight:700;margin:0 0 6px;color:var(--navy)}
+.fwline{margin:0 0 8px;font-size:13.5px}
+.exp-localhost td:nth-child(4){color:#146c3e;font-weight:600}.exp-lan td:nth-child(4){color:#8a5a00;font-weight:600}.exp-internet td:nth-child(4){color:#a5002a;font-weight:600}
+.connnode,.connedge{cursor:pointer}
+@media (max-width:800px){.connlayout{grid-template-columns:1fr}}
 .cta{margin-top:26px;padding:14px 18px;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:10px;background:#fff;color:var(--mut);font-size:13.5px;break-inside:avoid;page-break-inside:avoid}
 .cta b{color:var(--navy)}
 .cta a{color:var(--blue);font-weight:600;text-decoration:none;white-space:nowrap}
@@ -83,6 +94,7 @@ tr{break-inside:avoid}
  .risks li{padding:7px 10px 7px 42px;margin:6px 0}.risks li:before{left:10px;top:7px;width:22px;height:22px;line-height:22px;font-size:12px}.risks span{font-size:12px}
  h2.pb{break-before:page}
  .runfoot{display:block;position:fixed;left:0;right:0;bottom:0;text-align:center;font-size:10px;color:#586274;border-top:1px solid #e1e6ee;padding-top:4px;background:#fff}
+ .connfilters,.conndetail{display:none}
  .foot{display:none}
  a{color:inherit;text-decoration:none}
 }
@@ -146,6 +158,7 @@ tr{break-inside:avoid}
 <p class="note" style="margin:10px 0 0">Built from this computer's view only (no network scanning); devices that haven't talked to this computer recently won't appear.</p>
 <p class="note" style="margin:4px 0 0">This map is passive: it only reads what this computer already knows (its interfaces, routes, DNS settings, existing ARP/neighbor cache and Docker's network list). Nothing was pinged or scanned. Device makers are guessed from a small built-in table and may be wrong.</p>
 {{else}}<p style="margin:0">The network map is unavailable for this report (the network details could not be read on this system).</p>{{end}}
+{{.ConnMap}}
 </div>
 
 {{if .Priority}}<h2>Fix first: critical and high findings</h2>
@@ -154,7 +167,7 @@ tr{break-inside:avoid}
 </table></div>{{end}}
 
 {{if .Cards}}<h2>Findings in detail ({{len .Cards}})</h2>
-{{range .Cards}}<div class="f s-{{sev .Severity}}">
+{{range .Cards}}<div class="f s-{{sev .Severity}}" id="{{.ID}}">
 <div class="fh"><span class="badge s-{{sev .Severity}}">{{.Severity}}</span>{{if index $.NewIDs .ID}}<span class="badge b-new">new</span>{{else if $.Diff}}<span class="badge b-same">still open</span>{{end}}<span class="t">{{.Title}}</span><span class="id">{{.ID}}</span></div>
 <div class="body">
 {{if .Path}}<h4>Where</h4><p><code>{{.Path}}</code>{{if .Lines}} &middot; line {{lines .Lines}}{{end}}</p>{{end}}
