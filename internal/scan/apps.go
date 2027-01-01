@@ -114,6 +114,12 @@ var appDefs = []appDef{
 	{ID: "bentoml", Name: "BentoML", Kind: "ai-server", Product: "bentoml", Paths: map[string][]string{
 		"*":       {"bin:bentoml"},
 		"windows": {"bin:bentoml.exe"}}},
+	{ID: "kilo-cli", Name: "Kilo CLI", Kind: "agent-cli", Product: "kilo-cli", Paths: map[string][]string{
+		"*":       {"~/.kilo", "~/.config/kilo", "~/.kilo/bin/kilo", "bin:kilo", "bin:kilocode"},
+		"windows": {"~/.kilo", "~/.config/kilo", "~/AppData/Roaming/npm/kilo", "~/AppData/Roaming/npm/kilo.cmd", "~/AppData/Roaming/npm/kilocode", "~/AppData/Roaming/npm/kilocode.cmd", "bin:kilo.exe", "bin:kilocode.exe"}}},
+	{ID: "guaardvark", Name: "Guaardvark", Kind: "ai-server", Product: "guaardvark", Paths: map[string][]string{
+		"*":       {"~/guaardvark", "~/Guaardvark", "~/src/guaardvark", "~/projects/guaardvark", "~/.guaardvark", "bin:guaardvark"},
+		"windows": {"~/guaardvark", "bin:guaardvark.exe"}}},
 }
 
 var plistVer = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>`)
@@ -199,7 +205,7 @@ func (s *Scanner) checkApps() {
 		}
 	}
 	s.collectCLIPackageVersions()
-	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "librechat": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true, "ui-tars-mcp": true, "mcp-typescript-sdk": true, "gmail-mcp": true, "adalflow": true, "adalflow-runtime": true, "adalflow-common": true, "pulumi-mcp": true, "bentoml": true}
+	cliProducts := map[string]bool{"magnitude": true, "ai-jail": true, "llm-d-router": true, "crush": true, "dify": true, "librechat": true, "vibe-kanban": true, "jupyter-mcp-server": true, "obsidian-mcp": true, "ui-tars-mcp": true, "mcp-typescript-sdk": true, "gmail-mcp": true, "adalflow": true, "adalflow-runtime": true, "adalflow-common": true, "pulumi-mcp": true, "bentoml": true, "kilo-cli": true, "guaardvark": true}
 	for _, o := range s.obs {
 		if !cliProducts[o.Product] || o.Version == "" {
 			continue

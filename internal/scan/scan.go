@@ -341,22 +341,24 @@ func sortedKeys(m map[string]bool) []string {
 type distInfo struct{ Product, Version, Path string }
 
 type walkResult struct {
-	envFiles       []string
-	mcpFiles       []string
-	dists          []distInfo
-	comfyDirs      []string
-	ruleFiles      []string
-	composeFiles   []string
-	libreChatRoots []string // checkout roots whose package.json names LibreChat
-	agentSettings  []string // project-level .claude/settings*.json (v0.2.4)
-	cursorProject  []string // project-level .cursor/permissions.json, cli.json, cli-config.json (v0.2.9)
-	codexProject   []string // project-level .codex/config.toml (v0.2.9)
-	keyJSONs       []string // JSON files whose name suggests a cloud key (v0.2.4)
-	skillRoots     []string // folders named skills/ under .claude, .cursor, .agents, .gemini or .codex (v0.2.6)
-	skillFiles     []string // text files inside skill folders, filled by the skills check; also fed to the secret scan
-	ruleCapHit     bool     // more than maxRuleFiles instruction files were found
-	skillCapHit    bool
-	ggufFiles      []string // .gguf files met by the home walk (v0.2.8)
+	envFiles        []string
+	mcpFiles        []string
+	dists           []distInfo
+	comfyDirs       []string
+	ruleFiles       []string
+	composeFiles    []string
+	libreChatRoots  []string // checkout roots whose package.json names LibreChat
+	kiloCLIRoots    []string // checkout roots whose package.json names @kilocode/cli
+	guaardvarkRoots []string // checkout roots that look like Guaardvark
+	agentSettings   []string // project-level .claude/settings*.json (v0.2.4)
+	cursorProject   []string // project-level .cursor/permissions.json, cli.json, cli-config.json (v0.2.9)
+	codexProject    []string // project-level .codex/config.toml (v0.2.9)
+	keyJSONs        []string // JSON files whose name suggests a cloud key (v0.2.4)
+	skillRoots      []string // folders named skills/ under .claude, .cursor, .agents, .gemini or .codex (v0.2.6)
+	skillFiles      []string // text files inside skill folders, filled by the skills check; also fed to the secret scan
+	ruleCapHit      bool     // more than maxRuleFiles instruction files were found
+	skillCapHit     bool
+	ggufFiles       []string // .gguf files met by the home walk (v0.2.8)
 }
 
 const (
@@ -384,7 +386,8 @@ var distRe = map[string]string{
 	"adalflow":         "adalflow",
 	"adalflow-runtime": "adalflow-runtime", "adalflow_runtime": "adalflow-runtime",
 	"adalflow-common": "adalflow-common", "adalflow_common": "adalflow-common",
-	"bentoml": "bentoml",
+	"bentoml":    "bentoml",
+	"guaardvark": "guaardvark",
 }
 
 const maxWalkEntries = 400000
@@ -492,6 +495,18 @@ func (s *Scanner) doWalk() {
 		case name == "package.json" && strings.Contains(strings.ToLower(parent), "librechat"):
 			if len(s.walk.libreChatRoots) < 40 {
 				s.walk.libreChatRoots = append(s.walk.libreChatRoots, filepath.Dir(p))
+			}
+		case name == "package.json" && (strings.Contains(strings.ToLower(parent), "kilocode") || strings.EqualFold(parent, "opencode")):
+			if len(s.walk.kiloCLIRoots) < 40 {
+				root := filepath.Dir(p)
+				if strings.EqualFold(parent, "opencode") && strings.EqualFold(filepath.Base(filepath.Dir(root)), "packages") {
+					root = filepath.Dir(filepath.Dir(root))
+				}
+				s.walk.kiloCLIRoots = append(s.walk.kiloCLIRoots, root)
+			}
+		case name == "VERSION" && strings.Contains(strings.ToLower(parent), "guaardvark"):
+			if len(s.walk.guaardvarkRoots) < 40 {
+				s.walk.guaardvarkRoots = append(s.walk.guaardvarkRoots, filepath.Dir(p))
 			}
 		case isRuleFile(name, parent):
 			if len(s.walk.ruleFiles) < maxRuleFiles {

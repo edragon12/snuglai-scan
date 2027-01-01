@@ -189,6 +189,7 @@ func (s *Scanner) checkVersions() {
 func (s *Scanner) checkVersionsAndLibreChat() {
 	s.checkVersions()
 	s.annotateLibreChatFindings()
+	s.annotateKiloCLIFindings()
 }
 
 // versionAffected reports whether ver is inside the advisory range:

@@ -12,7 +12,7 @@
 
 ## What it checks
 
-- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Charmbracelet Crush, Dify, LibreChat, Vibe Kanban, jupyter-mcp-server, Semantic Notes Vault MCP, ByteDance UI-TARS MCP servers, MCP TypeScript SDK, Gmail MCP Server, AdalFlow, Pulumi MCP Server, BentoML, Copilot/Continue/Cline, browser AI extensions, and more)
+- **AI apps and extensions** installed on the machine (ChatGPT, Claude, Cursor, Windsurf, Ollama, LM Studio, Open WebUI, Langflow, ComfyUI, Magnitude CLI, ai-jail, llm-d-router, Charmbracelet Crush, Dify, LibreChat, Kilo CLI, Guaardvark, Vibe Kanban, jupyter-mcp-server, Semantic Notes Vault MCP, ByteDance UI-TARS MCP servers, MCP TypeScript SDK, Gmail MCP Server, AdalFlow, Pulumi MCP Server, BentoML, Copilot/Continue/Cline, browser AI extensions, and more)
 - **Local AI services** that are listening, and whether they are reachable beyond localhost
 - **Origin: null CORS reflection** on already-discovered local AI HTTP services (loopback GET only; `--no-probe` disables it)
 - **Vibe Kanban Host/Origin DNS-rebinding check** on a discovered local Vibe Kanban API (loopback GET only; `--no-probe` disables it)
@@ -294,6 +294,11 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 ## Need a fleet-wide audit?
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
+
+## What's new (unreleased)
+
+- Known-vulnerability checks for Kilo CLI before 7.4.1 (`CVE-2026-163694`): the background daemon accepts hard-coded `kilo:kilo` credentials on local ports 4097-4116. Detection uses the npm package `@kilocode/cli`, Homebrew, git checkouts, and install paths. An optional loopback GET never sends credentials. `--no-probe` skips the probe.
+- Known-vulnerability checks for Guaardvark before 3.6.0 (`CVE-2026-163464`, unauthenticated swarm launch) and before 3.7.0 (`CVE-2026-163465`, unauthenticated plugin control). Detection uses Docker/compose image tags, git checkouts (`VERSION`), pip metadata, and an optional loopback `/api/health` GET. Exposure beyond localhost raises urgency. `--no-probe` skips the probe. See [CHANGELOG.md](CHANGELOG.md).
 
 ## What's new in 0.3.4
 

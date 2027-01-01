@@ -4,6 +4,13 @@ All notable changes to `snuglai-scan` are documented here.
 
 ## Unreleased
 
+### Added
+
+- Vulnerability-table entries and version checks for Kilo CLI `@kilocode/cli` before 7.4.1 (`CVE-2026-163694`, High): the background daemon accepts hard-coded `kilo:kilo` credentials on local ports 4097-4116. A malicious web page can use DNS rebinding to reach it, approve tool permissions, and run commands as the local user. Fixed in 7.4.1.
+- Detection of Kilo CLI from the global npm package `@kilocode/cli`, the npx cache, Homebrew formula `kilo`, git checkouts (`packages/opencode/package.json`), install paths (`~/.kilo`, `~/.config/kilo`, binary `kilo` / `kilocode`). The scan does not execute the binary. An optional listener note covers ports 4097-4116. The optional loopback GET `/global/health` never sends credentials and never logs in. `daemon.json` is not read. `--no-probe` skips the probe.
+- Vulnerability-table entries and version checks for Guaardvark before 3.6.0 (`CVE-2026-163464`, Critical: unauthenticated swarm coding-agent launch) and before 3.7.0 (`CVE-2026-163465`, Critical: unauthenticated plugin control and chat traffic redirection). Upgrade to 3.7.0 to close both. CVE/NVD/VulnCheck ranges are used; the vendor GitHub advisory GHSA-r8wc-h9f9-7fj8 lists no CVE, rates the combined issues High (CVSS 8.8), and uses a combined affected range of `<= 3.6.0` patched in 3.7.0, while its patch notes say swarm launch was fixed in 3.6.0 and plugin control in 3.7.0.
+- Detection of Guaardvark from Docker/compose image tags (`guaardvark/guaardvark`), git checkouts (`VERSION`), pip / uv / pipx metadata, and listeners on ports 5000 and 5055. An optional loopback GET `/api/health` or `/api/version` may confirm identity and read a version. The probe never sends an API key and never calls swarm or plugin routes. `--no-probe` skips it. Exposure beyond localhost raises urgency.
+
 ## 0.3.4 — 2026-12-31
 
 ### Added

@@ -245,6 +245,24 @@ func (p *prober) probeOne(id string) (ProbeResult, bool) {
 		if c, b := p.get("/"); c == 200 && strings.Contains(low(b), "librechat") {
 			return ok("")
 		}
+	case "kilo-cli":
+		// Identification only: unauthenticated GET. Never send kilo:kilo or any
+		// other credential, and never attempt a login.
+		if c, b := p.get("/global/health"); c == 200 && kiloCLIBody(b) {
+			return ok(kiloCLIVersionFromHealth(b))
+		}
+	case "guaardvark":
+		// Identification only: unauthenticated GET of the public health/version
+		// endpoints. Never send an API key and never call swarm or plugin routes.
+		if c, b := p.get("/api/health"); c == 200 && guaardvarkHealthBody(b) {
+			return ok(guaardvarkVersionFromHealth(b))
+		}
+		if c, b := p.get("/api/version"); c == 200 && guaardvarkHealthBody(b) {
+			return ok(guaardvarkVersionFromHealth(b))
+		}
+		if c, b := p.get("/health"); c == 200 && guaardvarkHealthBody(b) {
+			return ok(guaardvarkVersionFromHealth(b))
+		}
 	}
 	return ProbeResult{}, false
 }
