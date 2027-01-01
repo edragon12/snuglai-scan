@@ -189,8 +189,8 @@ tr{break-inside:avoid}
 {{if .R.Inventory.Apps}}<table><tr><th>Tool</th><th>Kind</th><th>Version</th><th>Found at</th></tr>
 {{range .R.Inventory.Apps}}<tr><td>{{.Name}}</td><td>{{.Kind}}</td><td>{{.Version}}</td><td>{{range .Paths}}<code>{{.}}</code> {{end}}</td></tr>{{end}}</table>{{else}}<p class="note">None found.</p>{{end}}</div>
 <div class="card"><strong>Local AI services listening</strong>
-{{if .R.Inventory.Listeners}}<table><tr><th>Port</th><th>Service</th><th>Bound to</th><th>Scope</th><th>Version</th><th>Identified</th></tr>
-{{range .R.Inventory.Listeners}}<tr><td>{{.Port}}</td><td>{{.Service}}</td><td><code>{{.Addr}}</code></td><td>{{.Scope}}</td><td>{{.Version}}</td><td>{{.Confidence}}</td></tr>{{end}}</table>{{else}}<p class="note">None found.</p>{{end}}</div>
+{{if .R.Inventory.Listeners}}<table><tr><th>Port</th><th>Service</th><th>Process</th><th>Bound to</th><th>Scope</th><th>Version</th><th>Identified</th></tr>
+{{range .R.Inventory.Listeners}}<tr><td>{{.Port}}</td><td>{{.Service}}</td><td>{{.Process}}</td><td><code>{{.Addr}}</code></td><td>{{.Scope}}</td><td>{{.Version}}</td><td>{{.Confidence}}</td></tr>{{end}}</table>{{else}}<p class="note">None found.</p>{{end}}</div>
 <div class="card"><strong>MCP servers (AI assistant add-ons)</strong>
 {{if .R.Inventory.MCPServers}}<table><tr><th>Server</th><th>Client</th><th>Transport</th><th>Command / package / URL</th><th>Flags</th></tr>
 {{range .R.Inventory.MCPServers}}<tr><td>{{.Name}}</td><td>{{.Client}}</td><td>{{.Transport}}</td><td><code>{{.Command}} {{.Package}} {{.URL}}</code></td><td>{{join .Flags ", "}}</td></tr>{{end}}</table>{{else}}<p class="note">None found.</p>{{end}}</div>

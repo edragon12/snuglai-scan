@@ -142,6 +142,9 @@ func NetworkSVG(r *model.Report) template.HTML {
 	hostTop := rowBBottom + 40
 	var svcs []model.Listener
 	for _, l := range r.Inventory.Listeners {
+		if l.Service == "macOS AirPlay Receiver" {
+			continue
+		}
 		svcs = append(svcs, l)
 	}
 	sort.SliceStable(svcs, func(i, j int) bool {
@@ -428,7 +431,13 @@ func NetworkSVG(r *model.Report) template.HTML {
 	}
 	H := ly + 26
 	body := d.b.String()
-	title := fmt.Sprintf("Network map of this computer: %d interface(s), %d device(s) in the neighbor cache, %d AI service(s) of which %d reachable beyond this computer", len(n.Interfaces), n.NeighborsTotal, len(r.Inventory.Listeners), exposed)
+	aiListeners := 0
+	for _, l := range r.Inventory.Listeners {
+		if l.Service != "macOS AirPlay Receiver" {
+			aiListeners++
+		}
+	}
+	title := fmt.Sprintf("Network map of this computer: %d interface(s), %d device(s) in the neighbor cache, %d AI service(s) of which %d reachable beyond this computer", len(n.Interfaces), n.NeighborsTotal, aiListeners, exposed)
 	return template.HTML(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="100%%" role="img" aria-label="%s" font-family="Helvetica, Arial, sans-serif"><title>%s</title>%s</svg>`, W, H, html.EscapeString(title), html.EscapeString(title), body))
 }
 

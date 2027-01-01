@@ -305,8 +305,8 @@ func TestNoProbeNoNetwork(t *testing.T) {
 	if corsCalled {
 		t.Fatal("Origin: null CORS probe called with Probe=false")
 	}
-	// without probe, ambiguous ports are only "possible"
-	has(t, r, "service.open-webui", "may be Open WebUI", model.Low)
+	// without probe, a command line that names Open WebUI is enough to identify it
+	has(t, r, "service.open-webui", "Open WebUI is exposed beyond localhost", model.Medium)
 	has(t, r, "service.ollama", "exposed beyond localhost", model.High)
 	if r.Coverage.ProbesEnabled {
 		t.Error("coverage should record probes disabled")

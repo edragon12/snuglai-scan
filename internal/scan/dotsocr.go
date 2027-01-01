@@ -190,6 +190,8 @@ func (s *Scanner) fillListenerCmdlines(raw []RawListener) {
 		}
 		if raw[i].Process == "" {
 			raw[i].Process = processBase(raw[i].Cmdline)
+		} else if raw[i].PID > 0 {
+			raw[i].Process = preferFullProcessName(raw[i].Process, processBase(raw[i].Cmdline))
 		}
 	}
 }

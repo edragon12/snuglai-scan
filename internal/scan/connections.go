@@ -137,11 +137,6 @@ func worseExposure(a, b string) string {
 // ProductName returns the recognized product name, or the process name.
 func ProductName(process, cmdline string, port int, inventory []model.Listener) (name string, ai bool) {
 	blob := strings.ToLower(process + " " + cmdline)
-	for _, li := range inventory {
-		if port > 0 && li.Port == port && li.Service != "" {
-			return shortProduct(li.Service), true
-		}
-	}
 	for _, h := range productHints {
 		for _, hint := range h.Hints {
 			if hint != "" && strings.Contains(blob, hint) {
@@ -149,10 +144,22 @@ func ProductName(process, cmdline string, port int, inventory []model.Listener) 
 			}
 		}
 	}
-	if port > 0 {
+	if isAirPlayProcess(process, cmdline) {
+		return airPlayReceiverName, false
+	}
+	for _, li := range inventory {
+		if port > 0 && li.Port == port && li.Service != "" {
+			ai := li.Service != airPlayReceiverName
+			return shortProduct(li.Service), ai
+		}
+	}
+	if port > 0 && !isAirPlayProcess(process, cmdline) && (process == "" || genericProcess(process) || ambiguousProcess(process)) {
 		for _, h := range productHints {
+			if h.Name == "Guaardvark" {
+				continue
+			}
 			for _, p := range h.Ports {
-				if p == port && (process == "" || ambiguousProcess(process)) {
+				if p == port && (process == "" || ambiguousProcess(process) || genericProcess(process)) {
 					// Port-only match is used only when the process is missing or generic.
 					if process == "" || h.Name == "Ollama" || h.Name == "n8n" {
 						return h.Name, h.AI
@@ -160,7 +167,7 @@ func ProductName(process, cmdline string, port int, inventory []model.Listener) 
 				}
 			}
 		}
-		if _, ok := svcPorts[port]; ok && process == "" {
+		if _, ok := svcPorts[port]; ok && process == "" && !guaardvarkPort(port) {
 			return svcPorts[port][0].Name, true
 		}
 	}
@@ -240,9 +247,14 @@ func (s *Scanner) listEstablished() ([]RawConn, error) {
 			}
 			return nil, fmt.Errorf("no fixture established connections")
 		}
-		out, err := runCmd("lsof", "-nP", "-iTCP", "-sTCP:ESTABLISHED")
+		out, err := runCmd("lsof", lsofEstablishedArgs()...)
+		if err != nil && len(out) == 0 {
+			out, err = runCmd("lsof", "-nP", "-iTCP", "-sTCP:ESTABLISHED")
+		}
 		if err == nil || len(out) > 0 {
-			return parseLsofEstablished(out), nil
+			cs := parseLsofEstablished(out)
+			s.enrichConnNames(cs)
+			return cs, nil
 		}
 		out, err = runCmd("netstat", "-an", "-p", "tcp")
 		return parseNetstatBSDEstablished(out), err
@@ -282,8 +294,12 @@ func parseLsofEstablished(out string) []RawConn {
 		if !ok1 || !ok2 {
 			continue
 		}
-		pid, _ := strconv.Atoi(f[1])
-		res = append(res, RawConn{LocalAddr: lh, LocalPort: lp, RemoteAddr: rh, RemotePort: rp, PID: pid, Process: unescapeLsof(f[0])})
+		cmd, pid, ok := lsofCommandPID(f)
+		if !ok {
+			pid, _ = strconv.Atoi(f[1])
+			cmd = unescapeLsof(f[0])
+		}
+		res = append(res, RawConn{LocalAddr: lh, LocalPort: lp, RemoteAddr: rh, RemotePort: rp, PID: pid, Process: cmd})
 	}
 	return res
 }
@@ -402,7 +418,7 @@ func listLinuxEstablished(proc string) ([]RawConn, error) {
 		res = append(res, RawConn{
 			LocalAddr: sk.LocalAddr, LocalPort: sk.LocalPort,
 			RemoteAddr: sk.RemoteAddr, RemotePort: sk.RemotePort,
-			PID: o.PID, Process: o.Process,
+			PID: o.PID, Process: preferFullProcessName(o.Process, linuxPIDName(proc, o.PID)),
 		})
 	}
 	return res, nil
@@ -417,6 +433,7 @@ func (s *Scanner) attachConnectionMap(n *model.Network) {
 	listeners, _ := s.listListeners()
 	if s.cfg.Listeners == nil {
 		s.fillListenerCmdlines(listeners)
+		s.enrichListenerNames(listeners)
 	}
 	conns, err := s.listEstablished()
 	if err != nil && len(conns) == 0 {
@@ -424,6 +441,7 @@ func (s *Scanner) attachConnectionMap(n *model.Network) {
 	}
 	if s.cfg.Connections == nil {
 		s.fillConnCmdlines(conns)
+		s.enrichConnNames(conns)
 	}
 	if len(conns) > maxRawConns {
 		conns = conns[:maxRawConns]
@@ -445,6 +463,8 @@ func (s *Scanner) fillConnCmdlines(raw []RawConn) {
 		}
 		if raw[i].Process == "" {
 			raw[i].Process = processBase(raw[i].Cmdline)
+		} else if raw[i].PID > 0 {
+			raw[i].Process = preferFullProcessName(raw[i].Process, processBase(raw[i].Cmdline))
 		}
 	}
 }

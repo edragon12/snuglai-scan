@@ -107,6 +107,12 @@ func (s *Scanner) remediationFor(f *model.Finding) []string {
 		}
 	case r == "service.origin-null-cors":
 		return originNullCORSRemediation(f)
+	case r == "service.airplay-receiver":
+		return []string{
+			"No action is required for the AI risk score. This is the built-in macOS AirPlay Receiver (ControlCenter), not Guaardvark.",
+			"To stop it, open System Settings > General > AirDrop & Handoff and turn off AirPlay Receiver.",
+			"Confirm the owner with `lsof -nP +c 0 -iTCP:5000 -sTCP:LISTEN` and the same command for port 7000.",
+		}
 	case strings.HasPrefix(r, "service."):
 		return s.fixService(f)
 	case r == "docker.floating-tag":

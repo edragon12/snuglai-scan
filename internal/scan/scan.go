@@ -70,14 +70,15 @@ type Config struct {
 }
 
 type Scanner struct {
-	cfg       Config
-	rep       *model.Report
-	walk      walkResult
-	obs       []versionObs
-	done      map[string]bool // files already scanned for secrets
-	byte      int64           // bytes read for secret scanning
-	ctrPorts  map[int]string  // host port -> AI service id, from running containers
-	libreChat libreChatAuth   // secret-free Discord/OpenID/Azure flags from detected installs
+	cfg          Config
+	rep          *model.Report
+	walk         walkResult
+	obs          []versionObs
+	done         map[string]bool // files already scanned for secrets
+	byte         int64           // bytes read for secret scanning
+	ctrPorts     map[int]string  // host port -> AI service id, from running containers
+	libreChat    libreChatAuth   // secret-free Discord/OpenID/Azure flags from detected installs
+	pidNameCache map[int]string  // PID -> full process name
 
 	mu         sync.Mutex    // guards rep.Findings / rep.Coverage notes against the watchdog snapshot
 	abandoned  bool          // the watchdog gave up on the scan goroutine: further adds are dropped
@@ -107,7 +108,7 @@ func Run(cfg Config) *model.Report {
 	if cfg.Home == "" {
 		cfg.Home, _ = os.UserHomeDir()
 	}
-	s := &Scanner{cfg: cfg, done: map[string]bool{}, cancel: make(chan struct{})}
+	s := &Scanner{cfg: cfg, done: map[string]bool{}, cancel: make(chan struct{}), pidNameCache: map[int]string{}}
 	start := cfg.Now()
 	host, _ := os.Hostname()
 	uname := ""

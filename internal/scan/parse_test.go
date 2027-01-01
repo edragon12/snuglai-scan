@@ -132,16 +132,18 @@ node        502 demo   18u  IPv6 0x1234568      0t0  TCP [::1]:3000 (LISTEN)
 Python      503 demo    5u  IPv6 0x1234569      0t0  TCP *:7860 (LISTEN)
 LM\x20Studio 504 demo    9u  IPv4 0x123456a      0t0  TCP 0.0.0.0:1234 (LISTEN)
 foo         505 demo    9u  IPv4 0x123456a      0t0  TCP 10.0.0.5:8188 (LISTEN)
+ControlCenter 506 demo  8u  IPv4 0x123456b      0t0  TCP *:5000 (LISTEN)
+Grok Bot    507 demo   10u  IPv4 0x123456c      0t0  TCP 127.0.0.1:5173 (LISTEN)
 `
 	ls := parseLsof(out)
-	if len(ls) != 5 {
+	if len(ls) != 7 {
 		t.Fatalf("got %d: %+v", len(ls), ls)
 	}
 	exp := []struct {
 		addr  string
 		port  int
 		scope string
-	}{{"127.0.0.1", 11434, "loopback"}, {"::1", 3000, "loopback"}, {"0.0.0.0", 7860, "all-interfaces"}, {"0.0.0.0", 1234, "all-interfaces"}, {"10.0.0.5", 8188, "interface"}}
+	}{{"127.0.0.1", 11434, "loopback"}, {"::1", 3000, "loopback"}, {"0.0.0.0", 7860, "all-interfaces"}, {"0.0.0.0", 1234, "all-interfaces"}, {"10.0.0.5", 8188, "interface"}, {"0.0.0.0", 5000, "all-interfaces"}, {"127.0.0.1", 5173, "loopback"}}
 	for i, e := range exp {
 		if ls[i].Addr != e.addr || ls[i].Port != e.port || Scope(ls[i].Addr) != e.scope {
 			t.Errorf("row %d: %+v", i, ls[i])
@@ -149,6 +151,9 @@ foo         505 demo    9u  IPv4 0x123456a      0t0  TCP 10.0.0.5:8188 (LISTEN)
 	}
 	if ls[3].Process != "LM Studio" || ls[0].PID != 501 {
 		t.Errorf("process parse: %+v %+v", ls[3], ls[0])
+	}
+	if ls[5].Process != "ControlCenter" || ls[6].Process != "Grok Bot" {
+		t.Errorf("full process names: %+v %+v", ls[5], ls[6])
 	}
 }
 
