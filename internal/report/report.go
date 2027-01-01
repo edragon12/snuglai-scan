@@ -116,7 +116,13 @@ func TextPDF(w io.Writer, r *model.Report, color bool, htmlPath, jsonPath, pdfPa
 		fmt.Fprintln(w, "No Medium-or-higher findings in the checks snuglai-scan ran. (This is not a clean bill of health: see Coverage in the report.)")
 	}
 	inv := r.Inventory
-	fmt.Fprintf(w, "\nInventory: %d AI tool(s), %d AI service(s) listening, %d MCP server(s), %d AI browser extension(s)\n", len(inv.Apps), len(inv.Listeners), len(inv.MCPServers), len(inv.BrowserExtensions))
+	aiListeners := 0
+	for _, l := range inv.Listeners {
+		if l.Service != "macOS AirPlay Receiver" {
+			aiListeners++
+		}
+	}
+	fmt.Fprintf(w, "\nInventory: %d AI tool(s), %d AI service(s) listening, %d MCP server(s), %d AI browser extension(s)\n", len(inv.Apps), aiListeners, len(inv.MCPServers), len(inv.BrowserExtensions))
 	fmt.Fprintf(w, "AI agent files: %s\n", assetSummary(inv.AgentAssets))
 	fmt.Fprintf(w, "Scanned %d files for secrets; %d path(s) unreadable. Localhost probes: %v.\n", r.Coverage.FilesScanned, r.Coverage.UnreadablePaths, r.Coverage.ProbesEnabled)
 	if htmlPath != "" {

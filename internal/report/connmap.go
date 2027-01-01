@@ -289,6 +289,11 @@ func connMapSVG(cm *model.ConnectionMap) string {
 			fill, stroke = pair[0], pair[1]
 		}
 		fmt.Fprintf(&b, `<g class="connnode" data-node="%s">`, html.EscapeString(n.ID))
+		full := n.Label
+		if n.Process != "" && n.Process != n.Label {
+			full = n.Label + " (" + n.Process + ")"
+		}
+		fmt.Fprintf(&b, `<title>%s</title>`, html.EscapeString(full))
 		fmt.Fprintf(&b, `<rect x="%d" y="%d" width="%d" height="%d" rx="8" fill="%s" stroke="%s" stroke-width="1.6"/>`, p.x, p.y, p.w, p.h, fill, stroke)
 		fmt.Fprintf(&b, `<text x="%d" y="%d" font-size="11" font-weight="700" fill="#1c2230">%s</text>`, p.x+8, p.y+16, html.EscapeString(truncate(n.Label, 22)))
 		sub := n.Scope
@@ -365,6 +370,7 @@ function visible(n, hideLoop, ai){
   return true;
 }
 function showDetail(html){if(detail) detail.innerHTML=html;}
+function clip(s,n){s=String(s||"");return s.length>n?s.slice(0,n-1)+"…":s;}
 function nodeHTML(n){
   var bits=["<b>"+esc(n.label)+"</b>","Kind: "+esc(n.kind)];
   if(n.product) bits.push("Product: "+esc(n.product));
@@ -434,11 +440,13 @@ function draw(){
   nodes.forEach(function(n){
     var p=pos[n.id]; if(!p) return;
     var c=colors[n.exposure]||{fill:"#f4f6fa",stroke:"#8a94a3"};
-    out.push('<g class="connnode" data-node="'+esc(n.id)+'" tabindex="0">');
+    var full=n.label||"";
+    if(n.process && n.process!==n.label) full+=" ("+n.process+")";
+    out.push('<g class="connnode" data-node="'+esc(n.id)+'" tabindex="0"><title>'+esc(full)+'</title>');
     out.push('<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="8" fill="'+c.fill+'" stroke="'+c.stroke+'" stroke-width="1.6"/>');
-    out.push('<text x="'+(p.x+8)+'" y="'+(p.y+16)+'" font-size="11" font-weight="700" fill="#1c2230">'+esc(n.label)+'</text>');
+    out.push('<text x="'+(p.x+8)+'" y="'+(p.y+16)+'" font-size="11" font-weight="700" fill="#1c2230">'+esc(clip(n.label,22))+'</text>');
     var sub=n.kind==="port"?(n.scope||""):(n.zone||n.process||"");
-    if(sub) out.push('<text x="'+(p.x+8)+'" y="'+(p.y+30)+'" font-size="10" fill="#586274">'+esc(sub)+'</text>');
+    if(sub) out.push('<text x="'+(p.x+8)+'" y="'+(p.y+30)+'" font-size="10" fill="#586274">'+esc(clip(sub,24))+'</text>');
     if(n.finding_ids&&n.finding_ids.length){
       out.push('<text x="'+(p.x+p.w-8)+'" y="'+(p.y+16)+'" font-size="10" text-anchor="end" fill="#a5002a">'+esc(n.finding_ids[0])+'</text>');
     }

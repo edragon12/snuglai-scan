@@ -67,9 +67,14 @@ func (s *Scanner) listListeners() ([]RawListener, error) {
 	case "linux":
 		return listLinux(filepath.Join(s.cfg.SysRoot, "proc"))
 	case "darwin":
-		out, err := runCmd("lsof", "-nP", "-iTCP", "-sTCP:LISTEN")
+		out, err := runCmd("lsof", lsofListenArgs()...)
+		if err != nil && len(out) == 0 {
+			out, err = runCmd("lsof", "-nP", "-iTCP", "-sTCP:LISTEN")
+		}
 		if err == nil || len(out) > 0 {
-			return parseLsof(out), nil
+			ls := parseLsof(out)
+			s.enrichListenerNames(ls)
+			return ls, nil
 		}
 		out, err = runCmd("netstat", "-an", "-p", "tcp")
 		return parseNetstatBSD(out), err
@@ -118,8 +123,12 @@ func parseLsof(out string) []RawListener {
 		if !ok {
 			continue
 		}
-		pid, _ := strconv.Atoi(f[1])
-		res = append(res, RawListener{Addr: h, Port: p, PID: pid, Process: unescapeLsof(f[0])})
+		cmd, pid, ok := lsofCommandPID(f)
+		if !ok {
+			pid, _ = strconv.Atoi(f[1])
+			cmd = unescapeLsof(f[0])
+		}
+		res = append(res, RawListener{Addr: h, Port: p, PID: pid, Process: cmd})
 	}
 	return res
 }
@@ -232,7 +241,8 @@ func listLinux(proc string) ([]RawListener, error) {
 	var res []RawListener
 	for _, sk := range socks {
 		o := owner[sk.Inode]
-		res = append(res, RawListener{Addr: sk.Addr, Port: sk.Port, PID: o.PID, Process: o.Process})
+		name := preferFullProcessName(o.Process, linuxPIDName(proc, o.PID))
+		res = append(res, RawListener{Addr: sk.Addr, Port: sk.Port, PID: o.PID, Process: name})
 	}
 	return res, nil
 }
@@ -301,7 +311,9 @@ func (s *Scanner) checkServices() {
 	}
 	if s.cfg.Listeners == nil {
 		s.fillListenerCmdlines(raw)
+		s.enrichListenerNames(raw)
 	}
+	s.recordAirPlayReceivers(raw)
 	type agg struct {
 		scope string
 		addrs []string
@@ -325,6 +337,8 @@ func (s *Scanner) checkServices() {
 		a.addrs = append(a.addrs, l.Addr)
 		if a.l.Process == "" {
 			a.l = l
+		} else if a.l.Cmdline == "" && l.Cmdline != "" {
+			a.l.Cmdline = l.Cmdline
 		}
 	}
 	var ports []int
@@ -344,31 +358,31 @@ func (s *Scanner) checkServices() {
 		for _, c := range cands {
 			ids = append(ids, c.ID)
 		}
-		// 1) identify by process name hint
+		if isAirPlayProcess(a.l.Process, a.l.Cmdline) {
+			continue
+		}
+		// 1) identify by process name or command line hint
 		var def *svcDef
 		conf := "possible"
-		pname := strings.ToLower(a.l.Process)
-		for i := range cands {
-			for _, h := range cands[i].Hints {
-				if pname != "" && strings.Contains(pname, h) {
-					def, conf = &cands[i], "likely"
-				}
-			}
+		if hit := listenerHintsMatch(cands, a.l.Process, a.l.Cmdline); hit != nil {
+			def, conf = hit, "likely"
 		}
-		if def == nil && !cands[0].Ambiguous {
+		unrelated := knownUnrelatedOwner(a.l.Process, a.l.Cmdline, cands)
+		if def == nil && !cands[0].Ambiguous && !unrelated {
 			def, conf = &cands[0], "likely"
 		}
 		// 1b) published port of a known AI container image
-		if cid, ok := s.ctrPorts[port]; ok && conf != "confirmed" {
+		if cid, ok := s.ctrPorts[port]; ok && conf != "confirmed" && !isAirPlayProcess(a.l.Process, a.l.Cmdline) {
 			for i := range cands {
 				if cands[i].ID == cid {
 					def, conf = &cands[i], "likely"
 				}
 			}
 		}
-		// 2) confirm and read the version with a localhost-only probe
+		// 2) confirm and read the version with a localhost-only probe.
+		// Skip the probe when a known non-matching process owns the port.
 		version := ""
-		if s.cfg.Probe {
+		if s.cfg.Probe && !unrelated {
 			pr := prober(port, ids)
 			for _, tl := range pr.Trace {
 				if s.cfg.DebugProbe != nil {
@@ -389,10 +403,23 @@ func (s *Scanner) checkServices() {
 				}
 			}
 		}
-		li := model.Listener{Port: port, Addr: strings.Join(dedupe(a.addrs), ","), Scope: a.scope, Process: a.l.Process, PID: a.l.PID, Confidence: conf, Version: version}
-		if def == nil {
-			def = &cands[0]
+		// Guaardvark shares ports with macOS AirPlay Receiver and many other
+		// listeners. Attribute 5000/5055 only when the owner, command line,
+		// container image, or a loopback probe confirms Guaardvark.
+		if def != nil && def.ID == "guaardvark" && conf != "confirmed" && listenerHintsMatch(cands, a.l.Process, a.l.Cmdline) == nil {
+			if cid, ok := s.ctrPorts[port]; !ok || cid != "guaardvark" {
+				def = nil
+			}
 		}
+		if def == nil {
+			// Ambiguous ports with a generic or missing owner stay "possible".
+			// A known unrelated process must not be guessed from the port alone.
+			if unrelated || guaardvarkPort(port) || !cands[0].Ambiguous {
+				continue
+			}
+			def, conf = &cands[0], "possible"
+		}
+		li := model.Listener{Port: port, Addr: strings.Join(dedupe(a.addrs), ","), Scope: a.scope, Process: a.l.Process, PID: a.l.PID, Confidence: conf, Version: version}
 		li.Service = def.Name
 		s.rep.Inventory.Listeners = append(s.rep.Inventory.Listeners, li)
 		exposed := a.scope != "loopback"
@@ -412,6 +439,76 @@ func (s *Scanner) checkServices() {
 	s.checkUITARSMCP(raw)
 	s.checkPulumiMCP(raw)
 	s.checkKiloCLIDaemon(raw)
+}
+
+// recordAirPlayReceivers labels ControlCenter listeners on 5000/7000 as the
+// built-in macOS AirPlay Receiver. All-interfaces binds get an Info note that
+// does not affect the score.
+func (s *Scanner) recordAirPlayReceivers(raw []RawListener) {
+	type agg struct {
+		scope string
+		addrs []string
+		l     RawListener
+	}
+	rank := map[string]int{"loopback": 0, "interface": 1, "all-interfaces": 2}
+	byPort := map[int]*agg{}
+	for _, l := range raw {
+		if !isAirPlayPort(l.Port) || !isAirPlayProcess(l.Process, l.Cmdline) {
+			continue
+		}
+		sc := Scope(l.Addr)
+		a := byPort[l.Port]
+		if a == nil {
+			a = &agg{scope: sc, l: l}
+			byPort[l.Port] = a
+		}
+		if rank[sc] > rank[a.scope] {
+			a.scope = sc
+		}
+		a.addrs = append(a.addrs, l.Addr)
+		if a.l.Process == "" {
+			a.l = l
+		}
+	}
+	if len(byPort) == 0 {
+		return
+	}
+	var ports []int
+	exposed := false
+	for p, a := range byPort {
+		ports = append(ports, p)
+		li := model.Listener{
+			Port: p, Addr: strings.Join(dedupe(a.addrs), ","), Scope: a.scope,
+			Process: a.l.Process, PID: a.l.PID, Service: airPlayReceiverName, Confidence: "confirmed",
+		}
+		s.rep.Inventory.Listeners = append(s.rep.Inventory.Listeners, li)
+		if a.scope != "loopback" {
+			exposed = true
+		}
+	}
+	sort.Ints(ports)
+	if !exposed {
+		return
+	}
+	var portWords []string
+	for _, p := range ports {
+		portWords = append(portWords, strconv.Itoa(p))
+	}
+	s.add(model.Finding{
+		Rule:     "service.airplay-receiver",
+		Check:    "services",
+		Severity: model.Info,
+		Title:    "macOS AirPlay Receiver is listening on all interfaces (ports " + strings.Join(portWords, ", ") + ")",
+		Path:     "tcp/" + strconv.Itoa(ports[0]),
+		Evidence: []string{
+			"owner: ControlCenter (macOS AirPlay Receiver)",
+			"ports: " + strings.Join(portWords, ", "),
+			"this is the built-in AirPlay Receiver, not Guaardvark or another AI service",
+		},
+		Impact: "AirPlay Receiver commonly listens on ports 5000 and 7000 on every Mac where it is enabled. That is expected system behavior and is not scored as an AI risk.",
+		Fix:    "No action is required for this scan. To stop AirPlay Receiver, turn it off in System Settings > General > AirDrop & Handoff.",
+		Key:    "airplay-receiver",
+	})
 }
 
 func (s *Scanner) addListenerFinding(li model.Listener, def svcDef, exposed bool) {

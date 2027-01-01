@@ -34,8 +34,8 @@ var netCommands = map[string][]string{
 	"arp_an":     {"arp", "-an"},
 	"scutil_dns": {"scutil", "--dns"},
 	// Connection map and firewall: still read-only, never sudo.
-	"lsof_listen":            {"lsof", "-nP", "-iTCP", "-sTCP:LISTEN"},
-	"lsof_established":       {"lsof", "-nP", "-iTCP", "-sTCP:ESTABLISHED"},
+	"lsof_listen":            {"lsof", "+c", "0", "-nP", "-iTCP", "-sTCP:LISTEN"},
+	"lsof_established":       {"lsof", "+c", "0", "-nP", "-iTCP", "-sTCP:ESTABLISHED"},
 	"netstat_tcp":            {"netstat", "-an", "-p", "tcp"},
 	"netstat_win":            {"netstat", "-ano", "-p", "TCP"},
 	"socketfilterfw_global":  {"/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"},

@@ -303,7 +303,7 @@ The CLI checks one computer at a time. For an audit across every laptop and serv
 ## What's new (unreleased)
 
 - Known-vulnerability checks for Kilo CLI before 7.4.1 (`CVE-2026-163694`): the background daemon accepts hard-coded `kilo:kilo` credentials on local ports 4097-4116. Detection uses the npm package `@kilocode/cli`, Homebrew, git checkouts, and install paths. An optional loopback GET never sends credentials. `--no-probe` skips the probe.
-- Known-vulnerability checks for Guaardvark before 3.6.0 (`CVE-2026-163464`, unauthenticated swarm launch) and before 3.7.0 (`CVE-2026-163465`, unauthenticated plugin control). Detection uses Docker/compose image tags, git checkouts (`VERSION`), pip metadata, and an optional loopback `/api/health` GET. Exposure beyond localhost raises urgency. `--no-probe` skips the probe. See [CHANGELOG.md](CHANGELOG.md).
+- Known-vulnerability checks for Guaardvark before 3.6.0 (`CVE-2026-163464`, unauthenticated swarm launch) and before 3.7.0 (`CVE-2026-163465`, unauthenticated plugin control). Detection uses Docker/compose image tags, git checkouts (`VERSION`), pip metadata, a Guaardvark process or command line, and an optional loopback `/api/health` GET. Ports 5000 and 5055 are not treated as Guaardvark when the owner is macOS AirPlay Receiver (`ControlCenter`) or another identified non-Guaardvark process. Exposure beyond localhost raises urgency. `--no-probe` skips the probe. See [CHANGELOG.md](CHANGELOG.md).
 
 ## What's new in 0.3.4
 
