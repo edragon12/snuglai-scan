@@ -80,8 +80,15 @@ func TestHTMLContainsMapCaveatAndNoScript(t *testing.T) {
 	if !strings.Contains(html.UnescapeString(s), want) || report.NetworkCaveat != want {
 		t.Error("exact caveat line missing")
 	}
-	if !strings.Contains(s, "<svg") || regexp.MustCompile(`(?i)<script`).MatchString(s) {
-		t.Error("svg missing or script present")
+	if !strings.Contains(s, "<svg") {
+		t.Error("svg missing")
+	}
+	stripped := stripConnMapScripts(s)
+	if regexp.MustCompile(`(?i)<script`).MatchString(stripped) {
+		t.Error("unexpected script present")
+	}
+	if !strings.Contains(s, `id="snuglai-connmap-js"`) || !strings.Contains(s, "Connection map") {
+		t.Error("connection map missing from HTML")
 	}
 	// network unavailable -> graceful text, no svg
 	r.Network = nil
@@ -89,6 +96,11 @@ func TestHTMLContainsMapCaveatAndNoScript(t *testing.T) {
 	if strings.Contains(string(b), "<svg") || !strings.Contains(string(b), "network map is unavailable") {
 		t.Error("nil network handling")
 	}
+}
+
+func stripConnMapScripts(s string) string {
+	re := regexp.MustCompile(`(?is)<script[^>]*id="snuglai-connmap-(?:data|js)"[^>]*>.*?</script>`)
+	return re.ReplaceAllString(s, "")
 }
 
 func TestSVGEscapesHostileText(t *testing.T) {

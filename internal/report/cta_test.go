@@ -38,7 +38,7 @@ func TestHTMLFooterCTA(t *testing.T) {
 	if !strings.Contains(html, "Prepared by Snuglai &middot; snuglai.com") {
 		t.Errorf("existing report footer changed")
 	}
-	if strings.Contains(html, "<script") {
-		t.Errorf("HTML report must not contain scripts")
+	if strings.Contains(html, "<script") && !strings.Contains(html, `id="snuglai-connmap-js"`) {
+		t.Errorf("HTML report must not contain scripts other than the connection map")
 	}
 }

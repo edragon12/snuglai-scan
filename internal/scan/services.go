@@ -228,33 +228,41 @@ func listLinux(proc string) ([]RawListener, error) {
 	if len(socks) == 0 && firstErr != nil {
 		return nil, firstErr
 	}
-	// Best effort inode -> process (only works for our own processes unless root).
-	owner := map[string]RawListener{}
-	if dirs, err := filepath.Glob(filepath.Join(proc, "[0-9]*", "fd")); err == nil {
-		for _, d := range dirs {
-			ents, err := os.ReadDir(d)
-			if err != nil {
-				continue
-			}
-			for _, e := range ents {
-				l, err := os.Readlink(filepath.Join(d, e.Name()))
-				if err != nil || !strings.HasPrefix(l, "socket:[") {
-					continue
-				}
-				in := strings.TrimSuffix(strings.TrimPrefix(l, "socket:["), "]")
-				pidDir := filepath.Dir(d)
-				pid, _ := strconv.Atoi(filepath.Base(pidDir))
-				comm, _ := os.ReadFile(filepath.Join(pidDir, "comm"))
-				owner[in] = RawListener{PID: pid, Process: strings.TrimSpace(string(comm))}
-			}
-		}
-	}
+	owner := linuxSocketOwners(proc)
 	var res []RawListener
 	for _, sk := range socks {
 		o := owner[sk.Inode]
 		res = append(res, RawListener{Addr: sk.Addr, Port: sk.Port, PID: o.PID, Process: o.Process})
 	}
 	return res, nil
+}
+
+// linuxSocketOwners maps socket inode -> owning process. Best effort: only works
+// for the current user's processes unless the scan is root.
+func linuxSocketOwners(proc string) map[string]RawListener {
+	owner := map[string]RawListener{}
+	dirs, err := filepath.Glob(filepath.Join(proc, "[0-9]*", "fd"))
+	if err != nil {
+		return owner
+	}
+	for _, d := range dirs {
+		ents, err := os.ReadDir(d)
+		if err != nil {
+			continue
+		}
+		for _, e := range ents {
+			l, err := os.Readlink(filepath.Join(d, e.Name()))
+			if err != nil || !strings.HasPrefix(l, "socket:[") {
+				continue
+			}
+			in := strings.TrimSuffix(strings.TrimPrefix(l, "socket:["), "]")
+			pidDir := filepath.Dir(d)
+			pid, _ := strconv.Atoi(filepath.Base(pidDir))
+			comm, _ := os.ReadFile(filepath.Join(pidDir, "comm"))
+			owner[in] = RawListener{PID: pid, Process: strings.TrimSpace(string(comm))}
+		}
+	}
+	return owner
 }
 
 // ---- classification -----------------------------------------------------------

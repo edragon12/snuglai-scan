@@ -173,6 +173,57 @@ type Network struct {
 	IPv6Hidden *IPv6Hidden `json:"ipv6_hidden,omitempty"`
 	Sources    []string    `json:"sources"`
 	Caveat     string      `json:"caveat"`
+	// ConnectionMap is the labeled local connection graph (additive). Built from
+	// listening sockets and established TCP connections already known to this computer.
+	ConnectionMap *ConnectionMap `json:"connection_map,omitempty"`
+}
+
+// ConnectionMap is a labeled graph of local programs, listening ports, and peers.
+// It is additive on the network section; schema stays snuglai-scan/1.
+type ConnectionMap struct {
+	Nodes    []ConnNode   `json:"nodes"`
+	Edges    []ConnEdge   `json:"edges"`
+	Firewall FirewallInfo `json:"firewall"`
+	Sources  []string     `json:"sources"`
+	Caveat   string       `json:"caveat"`
+	Omitted  int          `json:"omitted,omitempty"`
+}
+
+// ConnNode is one program, listening port, zone group, or peer on the connection map.
+type ConnNode struct {
+	ID         string   `json:"id"`
+	Kind       string   `json:"kind"` // process | port | zone | peer
+	Label      string   `json:"label"`
+	Product    string   `json:"product,omitempty"`
+	Process    string   `json:"process,omitempty"`
+	PID        int      `json:"pid,omitempty"`
+	Port       int      `json:"port,omitempty"`
+	Bind       string   `json:"bind,omitempty"`
+	Scope      string   `json:"scope,omitempty"`    // loopback | interface | all-interfaces
+	Zone       string   `json:"zone,omitempty"`     // loopback | lan | tailnet | internet
+	Exposure   string   `json:"exposure,omitempty"` // localhost | lan | internet
+	FindingIDs []string `json:"finding_ids,omitempty"`
+	AI         bool     `json:"ai,omitempty"`
+}
+
+// ConnEdge is a listen bind or an aggregated established connection.
+type ConnEdge struct {
+	From     string `json:"from"`
+	To       string `json:"to"`
+	Kind     string `json:"kind"` // listen | established
+	Label    string `json:"label"`
+	Count    int    `json:"count"`
+	Exposure string `json:"exposure"` // localhost | lan | internet
+	Loopback bool   `json:"loopback,omitempty"`
+}
+
+// FirewallInfo is host firewall context gathered without root. Status is
+// "on", "off", or "unknown" when the state cannot be read without elevation.
+type FirewallInfo struct {
+	Status  string `json:"status"` // on | off | unknown
+	Stealth string `json:"stealth,omitempty"`
+	Detail  string `json:"detail,omitempty"`
+	Source  string `json:"source,omitempty"`
 }
 
 // IPv6Hidden records what the default IPv6 hiding removed from the network section.
@@ -184,6 +235,7 @@ type IPv6Hidden struct {
 	InterfaceAddrs int    `json:"interface_addrs,omitempty"`
 	DockerSubnets  int    `json:"docker_subnets,omitempty"`
 	Neighbors      int    `json:"neighbors,omitempty"`
+	ConnPeers      int    `json:"connection_peers,omitempty"`
 }
 
 // IPv6HiddenNote is the explanatory text stored with the counts.
@@ -258,11 +310,82 @@ func (n *Network) WithoutIPv6() *Network {
 		}
 		c.Neighbors = append(c.Neighbors, nb)
 	}
-	h.Total = h.DNSServers + h.Gateway + h.InterfaceAddrs + h.DockerSubnets + h.Neighbors
+	if n.ConnectionMap != nil {
+		cm, hiddenPeers := n.ConnectionMap.withoutIPv6()
+		c.ConnectionMap = cm
+		h.ConnPeers += hiddenPeers
+	}
+	h.Total = h.DNSServers + h.Gateway + h.InterfaceAddrs + h.DockerSubnets + h.Neighbors + h.ConnPeers
 	if h.Total > 0 {
 		c.IPv6Hidden = &h
 	}
 	return &c
+}
+
+// withoutIPv6 returns a copy of the connection map with IPv6 peer addresses replaced by
+// zone words. Bind addresses of listeners that are a real exposure stay as-is when they
+// are the unspecified address "::"; other IPv6 binds become "IPv6".
+func (m *ConnectionMap) withoutIPv6() (*ConnectionMap, int) {
+	if m == nil {
+		return nil, 0
+	}
+	c := *m
+	c.Nodes = make([]ConnNode, len(m.Nodes))
+	hidden := 0
+	for i, n := range m.Nodes {
+		if n.Kind == "peer" && IsIPv6(n.Label) {
+			hidden++
+			n.Label = hiddenPeerLabel(n.Zone)
+		} else if n.Kind == "peer" {
+			n.Label = hideIPv6InText(n.Label, n.Zone)
+			if n.Label != m.Nodes[i].Label {
+				hidden++
+			}
+		}
+		if n.Bind != "" && IsIPv6(n.Bind) && n.Bind != "::" {
+			n.Bind = "IPv6"
+		}
+		c.Nodes[i] = n
+	}
+	c.Edges = append([]ConnEdge(nil), m.Edges...)
+	c.Sources = append([]string(nil), m.Sources...)
+	return &c, hidden
+}
+
+func hiddenPeerLabel(zone string) string {
+	switch zone {
+	case "loopback":
+		return "IPv6 loopback"
+	case "lan":
+		return "IPv6 local-network peer (hidden)"
+	case "tailnet":
+		return "IPv6 tailnet peer (hidden)"
+	default:
+		return "IPv6 internet peer (hidden)"
+	}
+}
+
+func hideIPv6InText(s, zone string) string {
+	if !strings.Contains(s, ":") {
+		return s
+	}
+	fields := strings.Fields(s)
+	changed := false
+	for i, f := range fields {
+		trim := strings.Trim(f, "[](),")
+		host := trim
+		if h, _, ok := strings.Cut(trim, "%"); ok {
+			host = h
+		}
+		if IsIPv6(host) && host != "::" {
+			fields[i] = hiddenPeerLabel(zone)
+			changed = true
+		}
+	}
+	if !changed {
+		return s
+	}
+	return strings.Join(fields, " ")
 }
 
 // Asset types in Inventory.AgentAssets (added in 0.2.6, additive).

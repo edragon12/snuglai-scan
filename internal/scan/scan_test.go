@@ -337,6 +337,11 @@ func TestUnreadableAndSymlinkSafety(t *testing.T) {
 	}
 }
 
+func stripConnMapScripts(s string) string {
+	re := regexp.MustCompile(`(?is)<script[^>]*id="snuglai-connmap-(?:data|js)"[^>]*>.*?</script>`)
+	return re.ReplaceAllString(s, "")
+}
+
 func checkHTML(t *testing.T, h string, outputs map[string][]byte) {
 	t.Helper()
 	for _, want := range []string{"Snuglai AI Risk Audit", "Prepared by Snuglai &middot; snuglai.com", "Example Co", "Demo Consultant", "Executive summary", "What to do first", "data:image/png;base64,"} {
@@ -344,10 +349,11 @@ func checkHTML(t *testing.T, h string, outputs map[string][]byte) {
 			t.Errorf("html missing %q", want)
 		}
 	}
-	// self-contained: no scripts, no external fetches of any kind at view time.
+	// self-contained: the only scripts are the inline connection-map data and renderer.
 	// v0.2.10: the one allowed external reference is the footer CTA link to the public
 	// AI Risk Audit page. It is a plain link (nothing is loaded until the reader clicks it).
 	h = strings.ReplaceAll(h, `<a href="https://snuglai.com/ai-risk-audit.html">`, "<a>")
+	h = stripConnMapScripts(h)
 	for _, bad := range []string{"<script", "src=\"http", "href=\"http", "@import", "url(http", "url(//", "<link", "<iframe", "<form"} {
 		if strings.Contains(strings.ToLower(h), bad) {
 			t.Errorf("html contains external/active content: %q", bad)

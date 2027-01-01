@@ -172,6 +172,7 @@ type htmlData struct {
 	Logo      string
 	Date      string
 	NetSVG    template.HTML
+	ConnMap   template.HTML
 	NetCaveat string
 	Diff      *model.BaselineDiff
 	NewIDs    map[string]bool
@@ -248,11 +249,13 @@ func contactLine(r *model.Report) string {
 	return "Questions about this report? Visit snuglai.com."
 }
 
-// HTML renders the self-contained report: inline CSS, an embedded logo, no scripts and no
-// external requests. It prints cleanly to PDF.
+// HTML renders the self-contained report: inline CSS, an embedded logo, and no
+// external requests. The connection map uses a small inline script; the rest of
+// the report, including the connection table, works without it. It prints cleanly to PDF.
 func HTML(r *model.Report) ([]byte, error) {
 	d := htmlData{R: r, Exec: Summarize(r), Gauge: r.Score * 360 / 100, Contact: contactLine(r), Logo: logoMarker}
 	d.NetSVG = NetworkSVG(r)
+	d.ConnMap = ConnectionMapHTML(r)
 	if r.BaselineDiff != nil {
 		d.Diff = r.BaselineDiff
 		d.NewIDs = NewIDs(r.BaselineDiff)

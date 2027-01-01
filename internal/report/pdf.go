@@ -151,6 +151,35 @@ func PDF(r *model.Report) ([]byte, error) {
 	doc.Ln(1)
 	doc.MultiCell(width, 5, safe(exec.Closing), "", "L", false)
 
+	if rows := ConnectionRows(r); len(rows) > 0 {
+		doc.Ln(3)
+		pdfHeading(doc, safe, width, "Connection map")
+		doc.SetFont("Helvetica", "", 9)
+		fw := "unknown"
+		if r.Network != nil && r.Network.ConnectionMap != nil && r.Network.ConnectionMap.Firewall.Status != "" {
+			fw = r.Network.ConnectionMap.Firewall.Status
+		}
+		doc.MultiCell(width, 4.5, safe("Firewall: "+fw+". Local programs, listening ports, and peers. Green = localhost only, amber = LAN or Tailnet, red = all interfaces or internet."), "", "L", false)
+		doc.Ln(1)
+		doc.SetFont("Helvetica", "B", 8)
+		cols := []float64{32, 36, 70, 28, 12}
+		headers := []string{"From", "To", "Connection", "Exposure", "N"}
+		for i, h := range headers {
+			doc.CellFormat(cols[i], 5, safe(h), "B", 0, "L", false, 0, "")
+		}
+		doc.Ln(5)
+		doc.SetFont("Helvetica", "", 8)
+		for _, row := range rows {
+			for i, cell := range row {
+				if i >= len(cols) {
+					break
+				}
+				doc.CellFormat(cols[i], 4.5, safe(truncatePDF(cell, int(cols[i]*1.6))), "", 0, "L", false, 0, "")
+			}
+			doc.Ln(4.5)
+		}
+	}
+
 	if d := r.BaselineDiff; d != nil {
 		doc.Ln(3)
 		pdfHeading(doc, safe, width, "Changes since baseline")
@@ -220,6 +249,14 @@ func PDF(r *model.Report) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func truncatePDF(s string, n int) string {
+	r := []rune(s)
+	if n < 4 || len(r) <= n {
+		return s
+	}
+	return string(r[:n-1]) + "…"
 }
 
 func pdfHeading(doc *fpdf.Fpdf, safe func(string) string, width float64, title string) {

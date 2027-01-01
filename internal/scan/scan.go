@@ -38,6 +38,7 @@ type Config struct {
 	ExecVersions  bool                             // allow running `<tool> --version` for installed tools
 	MaxDepth      int
 	Listeners     func() ([]RawListener, error) // injectable; default depends on OS
+	Connections   func() ([]RawConn, error)     // injectable established TCP connections (tests)
 	Prober        func(port int, candidates []string) ProbeResult
 	CORSProbe     func(port int) CORSNullResult // injectable Origin: null CORS probe (tests)
 	VibeHostProbe func(port int) VibeHostResult // injectable Vibe Kanban Host/Origin probe (tests)
@@ -217,6 +218,7 @@ func Run(cfg Config) *model.Report {
 	s.scrubAll()
 	s.rep.DurationMs = cfg.Now().Sub(start).Milliseconds()
 	s.rep.Finalize()
+	s.attachConnectionFindings()
 	s.finishAssets()
 	return s.rep
 }

@@ -25,6 +25,7 @@
 - **Local GGUF model files** (hidden data after the weights, suspicious chat templates, malformed headers)
 - **AI container images** on floating tags such as `:latest` or `:main`
 - A **passive network map** built only from what the computer already knows (no pinging or scanning of other hosts)
+- A **labeled connection map** of local programs, listening ports, and peers (this computer, LAN, Tailnet, internet), with firewall context when it can be read without root
 
 ## Install
 
@@ -271,7 +272,11 @@ AIR-010 [HIGH] OLLAMA_HOST binds Ollama to all/non-loopback interfaces
 Secret values are never printed or stored: only type, location and a hash fingerprint.
 ```
 
-The HTML report opens with an executive summary for business owners (score, grade, top risks in plain English, what to do first), then lists every finding with its location, redacted evidence, impact, and step-by-step fix. It is a single file and can be printed to PDF from any browser. `--pdf` writes a native PDF with the same score, grade, and findings. See the [Sample Report](#sample-report) screenshots above.
+The HTML report opens with an executive summary for business owners (score, grade, top risks in plain English, what to do first), then a network map and a labeled connection map, then every finding with its location, redacted evidence, impact, and step-by-step fix. It is a single file and can be printed to PDF from any browser. `--pdf` writes a native PDF with the same score, grade, findings, and a compact connection table. See the [Sample Report](#sample-report) screenshots above.
+
+The connection map labels each local program (Ollama, Open WebUI, LiteLLM, n8n, or the process name), its listening ports, and who is talking to it. Loopback stays on this computer; RFC1918 and link-local peers are Local network; `100.64.0.0/10` and `fd7a:115c:a1e0::/48` are Tailnet. Hide loopback or show AI services only; hover or click for details. A plain table sits under the graph for print, PDF, and readers without JavaScript.
+
+![Labeled connection map from a demo workstation showing Ollama, Open WebUI, LiteLLM, n8n, a LAN peer, and a Tailnet peer](docs/screenshots/sample-report-connections.png)
 
 Learn more about the [Snuglai AI Risk Audit](https://snuglai.com/ai-risk-audit.html).
 
