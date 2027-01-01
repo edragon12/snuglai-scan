@@ -1,6 +1,6 @@
 {
   "_note": "Curated advisory list maintained by Snuglai. Entries should be verified against vendor advisories before acting. Edit this file and rebuild to update (go:embed).",
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "entries": [
     {
       "id": "OLLAMA-001",
@@ -429,6 +429,50 @@
       "summary": "Before 0.9.0, a logged-in LibreChat user can supply azureOpenAIBasePath in a user-provided Azure key and make the server send chat requests to an internal host. Administrator endpoints.all.headers values and some response bodies can leak to that user. Exploitation requires an authenticated session and the deprecated AZURE_API_KEY=user_provided Azure endpoint. NVD severity: medium (CVSS 3.1 6.4). VulnCheck lists CVSS 4.0 5.3 (medium). The GitHub advisory GHSA-wc5j-v3qw-pvjx rates it Moderate (CVSS 3.1 4.2).",
       "fix": "Upgrade LibreChat to 0.9.0 or later. Until then, do not set AZURE_API_KEY=user_provided, keep LibreChat on 127.0.0.1, and avoid putting secrets in endpoints.all.headers.",
       "source": "CVE record CVE-2026-162898, NVD, VulnCheck advisory librechat-before-0.9.0-ssrf-via-user-provided-azure-credentials, and GitHub advisory GHSA-wc5j-v3qw-pvjx (affected < 0.9.0, patched 0.9.0), checked 2026-12-31",
+      "verified": true
+    },
+    {
+      "id": "KILOCLI-001",
+      "product": "kilo-cli",
+      "display": "Kilo CLI",
+      "cve": "CVE-2026-163694",
+      "fixed_in": "7.4.1",
+      "severity": "high",
+      "exposed_severity": "critical",
+      "title": "Kilo CLI before 7.4.1: the background daemon accepts the hard-coded kilo:kilo login (CVE-2026-163694)",
+      "summary": "Before 7.4.1, the Kilo CLI background daemon listens on local ports 4097-4116 and accepts the public HTTP Basic login kilo:kilo. A malicious web page can use DNS rebinding to reach that daemon, approve tool permissions, and run commands as the local user. The daemon is meant to stay on loopback; a listener reachable beyond localhost raises urgency. NVD/VulnCheck severity: high (CVSS 4.0 8.7 / CVSS 3.1 8.8). Kilo-Org/kilocode has no published GitHub Security Advisory for this issue.",
+      "fix": "Upgrade Kilo CLI to 7.4.1 or later (`npm install -g @kilocode/cli@7.4.1`, `brew upgrade kilo`, or re-run the official installer). Restart the daemon afterwards. Until then, stop the daemon when you are not using Kilo and do not browse untrusted sites while it is running.",
+      "source": "CVE record CVE-2026-163694, NVD, VulnCheck advisory kilo-cli-before-7.4.1-hard-coded-credentials-in-background-daemon (affected kilocode < 7.4.1), Kilo-Org/kilocode v7.4.1 and commit 51e45d7; no GitHub Security Advisory is published on Kilo-Org/kilocode, checked 2027-01-01",
+      "verified": true
+    },
+    {
+      "id": "GUAARDVARK-001",
+      "product": "guaardvark",
+      "display": "Guaardvark",
+      "cve": "CVE-2026-163464",
+      "ghsa": "GHSA-r8wc-h9f9-7fj8",
+      "fixed_in": "3.6.0",
+      "severity": "critical",
+      "exposed_severity": "critical",
+      "title": "Guaardvark before 3.6.0: an unauthenticated caller can launch swarm coding agents and run commands (CVE-2026-163464)",
+      "summary": "Before 3.6.0, POST /api/swarm/launch is missing from the auth guard, so an unauthenticated caller can submit a plan that swarm coding agents execute with permission prompts disabled. That is remote command execution as the Guaardvark user. NVD/VulnCheck severity: critical (CVSS 4.0 9.3 / CVSS 3.1 9.8), affected guaardvark < 3.6.0, fixed in 3.6.0. The vendor GitHub advisory GHSA-r8wc-h9f9-7fj8 lists no CVE, rates the combined issues High (CVSS 3.1 8.8), and uses a combined affected range of <= 3.6.0 patched in 3.7.0; its own patch notes say swarm launch was fixed in 3.6.0. This entry follows the CVE/NVD/VulnCheck range. Exposure beyond localhost raises urgency.",
+      "fix": "Upgrade Guaardvark to 3.7.0 or later so both the swarm-launch issue and the later plugin-control issue are fixed (3.6.0 closes swarm launch only). Until then, keep the backend on 127.0.0.1 and off untrusted networks.",
+      "source": "CVE record CVE-2026-163464, NVD, VulnCheck advisory guaardvark-before-3.6.0-missing-authentication-via-swarm-launch-endpoint (affected < 3.6.0), and GitHub advisory GHSA-r8wc-h9f9-7fj8 (swarm launch fixed in 3.6.0; combined advisory affected <= 3.6.0, patched 3.7.0, High 8.8, no CVE listed), checked 2027-01-01",
+      "verified": true
+    },
+    {
+      "id": "GUAARDVARK-002",
+      "product": "guaardvark",
+      "display": "Guaardvark",
+      "cve": "CVE-2026-163465",
+      "ghsa": "GHSA-r8wc-h9f9-7fj8",
+      "fixed_in": "3.7.0",
+      "severity": "critical",
+      "exposed_severity": "critical",
+      "title": "Guaardvark before 3.7.0: an unauthenticated caller can control plugins and redirect chat traffic (CVE-2026-163465)",
+      "summary": "Before 3.7.0, plugin control routes under /api/plugins are missing from the auth guard. An unauthenticated caller can start, stop, install, and reconfigure plugins, and can rewrite a plugin service_url so chat and render traffic goes to an attacker-controlled server. NVD/VulnCheck severity: critical (CVSS 4.0 9.3 / CVSS 3.1 9.8), affected guaardvark < 3.7.0, fixed in 3.7.0. The vendor GitHub advisory GHSA-r8wc-h9f9-7fj8 lists no CVE, rates the combined issues High (CVSS 3.1 8.8), and says plugin control was fixed in 3.7.0. This entry follows the CVE/NVD/VulnCheck range. Exposure beyond localhost raises urgency.",
+      "fix": "Upgrade Guaardvark to 3.7.0 or later: update the git checkout and restart, `pip install -U guaardvark`, or pull a pinned `guaardvark/guaardvark` image at 3.7.0 or newer. Until then, keep the backend on 127.0.0.1 and off untrusted networks.",
+      "source": "CVE record CVE-2026-163465, NVD, VulnCheck advisory guaardvark-before-3.7.0-missing-authentication-via-plugin-control-endpoints (affected < 3.7.0), and GitHub advisory GHSA-r8wc-h9f9-7fj8 (plugin control fixed in 3.7.0; combined advisory affected <= 3.6.0, patched 3.7.0, High 8.8, no CVE listed), checked 2027-01-01",
       "verified": true
     }
   ]

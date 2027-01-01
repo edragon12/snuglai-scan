@@ -51,6 +51,8 @@ var svcPorts = map[int][]svcDef{
 	8000:  {{ID: "vllm", Name: "vLLM / OpenAI-compatible server", Product: "vllm", NoAuth: true, Ambiguous: true, Hints: []string{"vllm"}}, {ID: "llm-d-router", Name: "llm-d-router pd-sidecar", Product: "llm-d-router", NoAuth: true, Ambiguous: true, Hints: []string{"pd-sidecar", "llm-d-router", "llm-d"}}},
 	10100: {{ID: "magnitude", Name: "Magnitude CLI local service", Product: "magnitude", NoAuth: true, Hints: []string{"magnitude"}}},
 	3080:  {{ID: "librechat", Name: "LibreChat", Product: "librechat", Ambiguous: true, Hints: []string{"librechat"}}},
+	5000:  {{ID: "guaardvark", Name: "Guaardvark", Product: "guaardvark", Ambiguous: true, Hints: []string{"guaardvark"}}},
+	5055:  {{ID: "guaardvark", Name: "Guaardvark", Product: "guaardvark", Ambiguous: true, Hints: []string{"guaardvark"}}},
 }
 
 // ---- probing ------------------------------------------------------------------
@@ -389,6 +391,9 @@ func (s *Scanner) checkServices() {
 		if version != "" && def.Product != "" {
 			s.observe(def.Product, version, fmt.Sprintf("running service on port %d", port), exposed)
 		}
+		if exposed && def.Product == "guaardvark" {
+			s.markProductExposed(def.Product)
+		}
 		s.addListenerFinding(li, *def, exposed)
 		if s.cfg.Probe {
 			s.checkOriginNullCORS(port, *def, li)
@@ -398,6 +403,7 @@ func (s *Scanner) checkServices() {
 	s.checkVibeKanban(raw)
 	s.checkUITARSMCP(raw)
 	s.checkPulumiMCP(raw)
+	s.checkKiloCLIDaemon(raw)
 }
 
 func (s *Scanner) addListenerFinding(li model.Listener, def svcDef, exposed bool) {
@@ -463,6 +469,8 @@ func bindFix(id string, port int) string {
 		return "Keep Vibe Kanban on 127.0.0.1 (the default). Upgrade to 0.1.47 or later so the local API rejects DNS-rebinding Host headers."
 	case "librechat":
 		return "Bind LibreChat to 127.0.0.1 (publish the container port as 127.0.0.1:3080:3080) and upgrade to 0.9.0 or later. Until then, disable Discord and OpenID login or require verified emails, and do not leave user-provided Azure keys enabled."
+	case "guaardvark":
+		return "Bind Guaardvark to 127.0.0.1 (publish the container port as 127.0.0.1:5000:5000) and upgrade to 3.7.0 or later. Until then, keep the backend off untrusted networks."
 	}
 	return fmt.Sprintf("Bind the service to 127.0.0.1 (or firewall tcp/%d) and place an authenticating reverse proxy or VPN in front if remote access is required.", port)
 }

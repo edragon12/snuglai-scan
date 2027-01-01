@@ -557,6 +557,20 @@ func (s *Scanner) fixService(f *model.Finding) []string {
 			"If the HTTP listener was reachable beyond localhost, rotate the Pulumi access token and any cloud credentials the server process could use.",
 			verify,
 		}
+	case "kilo-cli":
+		return []string{
+			"Upgrade Kilo CLI to 7.4.1 or later: `npm install -g @kilocode/cli@7.4.1`, `brew upgrade kilo`, or re-run the official installer.",
+			"Restart the Kilo daemon so it no longer uses the hard-coded kilo:kilo login.",
+			"Keep the daemon bound to `127.0.0.1` on ports 4097-4116. Do not publish those ports on a LAN, VPN, or the internet.",
+			verify,
+		}
+	case "guaardvark":
+		return []string{
+			"Upgrade Guaardvark to 3.7.0 or later: update the git checkout and restart, `pip install -U 'guaardvark>=3.7.0'`, or pull a pinned `guaardvark/guaardvark:3.7.0` (or newer) image.",
+			"Keep the backend on `127.0.0.1` (publish `127.0.0.1:5000:5000`). A listener reachable beyond localhost raises urgency for CVE-2026-163464 and CVE-2026-163465.",
+			vpn,
+			verify,
+		}
 	case "dots-ocr-batch":
 		return []string{
 			"Stop the dots.ocr batch Gradio demo, or restart it bound to localhost only.",
@@ -709,6 +723,20 @@ func (s *Scanner) fixVuln(f *model.Finding) []string {
 			"Prefer stdio transport (`npx @pulumi/mcp-server@" + fixed + " stdio`). If HTTP must stay, bind to `127.0.0.1` and do not listen on `0.0.0.0` or `::`.",
 			"If a vulnerable HTTP listener was reachable beyond localhost, rotate the Pulumi access token and any cloud credentials the server process could use.",
 			"Check the result: the installed package or MCP pin should show " + fixed + " or newer.",
+		}
+	case strings.HasPrefix(id, "KILOCLI"):
+		up = []string{
+			"Upgrade Kilo CLI to " + fixed + " or later: `npm install -g @kilocode/cli@" + fixed + "`, `brew upgrade kilo`, or re-run `curl -fsSL https://kilo.ai/cli/install | bash`.",
+			"Restart the background daemon after the upgrade so it no longer accepts the hard-coded kilo:kilo login.",
+			"Until the upgrade is done, stop the daemon when you are not using Kilo and do not browse untrusted sites while it is running. Keep ports 4097-4116 on 127.0.0.1.",
+			"Check the result: `kilo --version` should print " + fixed + " or newer.",
+		}
+	case strings.HasPrefix(id, "GUAARDVARK"):
+		up = []string{
+			"Upgrade Guaardvark to 3.7.0 or later so both CVE-2026-163464 (fixed in 3.6.0) and CVE-2026-163465 (fixed in 3.7.0) are closed: update the git checkout to the v3.7.0 release (or newer) and restart, `pip install -U 'guaardvark>=3.7.0'`, or pull a pinned `guaardvark/guaardvark` image at 3.7.0 or newer.",
+			"Until the upgrade is done, keep the backend on `127.0.0.1` and off untrusted networks. Exposure beyond localhost raises urgency.",
+			"Do not call `/api/swarm/launch` or `/api/plugins` from untrusted hosts while an affected version is running.",
+			"Check the result: the checkout `VERSION` file, `pip show guaardvark`, the image tag, or `GET http://127.0.0.1:5000/api/health` should show 3.7.0 or newer.",
 		}
 	case strings.HasPrefix(id, "LIBRECHAT") && strings.HasSuffix(id, "001"):
 		up = []string{

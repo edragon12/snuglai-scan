@@ -42,6 +42,8 @@ var imageDefs = []imageDef{
 	{regexp.MustCompile(`nextchat|chatgpt-next-web`), "", "NextChat", ""},
 	{regexp.MustCompile(`llm-d-router|llm-d/llm-d-router`), "llm-d-router", "llm-d-router", "llm-d-router"},
 	{regexp.MustCompile(`jupyter-mcp-server`), "jupyter-mcp-server", "jupyter-mcp-server", "jupyter-mcp-server"},
+	{regexp.MustCompile(`guaardvark/guaardvark-web`), "guaardvark", "Guaardvark web UI", ""},
+	{regexp.MustCompile(`guaardvark`), "guaardvark", "Guaardvark", "guaardvark"},
 }
 
 // splitImage splits "ghcr.io/org/name:tag@sha256:..." into repo, tag, digest.
