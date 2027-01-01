@@ -13,7 +13,7 @@ const pdfPlanted = "sk-ant-api03-Zx9Qm2Lp7Vw4Nt8Rk1Ys6Hd3Bf0Jc5UeRw7"
 
 func pdfSample() *model.Report {
 	r := &model.Report{
-		Schema: "snuglai-scan/1", Tool: "snuglai-scan", Version: "0.3.4",
+		Schema: "snuglai-scan/1", Tool: "snuglai-scan", Version: "0.3.5",
 		Score: 42, Grade: "D", StartedAt: "2026-12-31T09:00:00Z",
 		Counts:     map[string]int{"critical": 1, "high": 1, "medium": 0, "low": 1, "info": 1},
 		Client:     "Example Co",

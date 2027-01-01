@@ -254,7 +254,7 @@ Exit codes: `0` ok, `1` error, `2` findings at or above `--fail-on`.
 Terminal summary from a demo machine with planted issues (shortened):
 
 ```
-Snuglai AI Risk Audit  (snuglai-scan v0.3.4)
+Snuglai AI Risk Audit  (snuglai-scan v0.3.5)
 Client: Example Co
 
 AI risk score: 0/100 (grade F)
@@ -300,10 +300,12 @@ Only run `snuglai-scan` on computers you own or are authorized to assess.
 
 The CLI checks one computer at a time. For an audit across every laptop and server in your company, a prioritized remediation plan, a findings walkthrough, and scheduled re-checks, visit **[snuglai.com/ai-risk-audit.html](https://snuglai.com/ai-risk-audit.html)** to request a **Snuglai AI Risk Audit**.
 
-## What's new (unreleased)
+## What's new in 0.3.5
 
+- Labeled connection map in the HTML, JSON, and PDF reports: programs, listening ports, and peers grouped as This computer, Local network, Tailnet, and Internet. Collection stays read-only and non-root. See [Sample output](#sample-output).
 - Known-vulnerability checks for Kilo CLI before 7.4.1 (`CVE-2026-163694`): the background daemon accepts hard-coded `kilo:kilo` credentials on local ports 4097-4116. Detection uses the npm package `@kilocode/cli`, Homebrew, git checkouts, and install paths. An optional loopback GET never sends credentials. `--no-probe` skips the probe.
-- Known-vulnerability checks for Guaardvark before 3.6.0 (`CVE-2026-163464`, unauthenticated swarm launch) and before 3.7.0 (`CVE-2026-163465`, unauthenticated plugin control). Detection uses Docker/compose image tags, git checkouts (`VERSION`), pip metadata, a Guaardvark process or command line, and an optional loopback `/api/health` GET. Ports 5000 and 5055 are not treated as Guaardvark when the owner is macOS AirPlay Receiver (`ControlCenter`) or another identified non-Guaardvark process. Exposure beyond localhost raises urgency. `--no-probe` skips the probe. See [CHANGELOG.md](CHANGELOG.md).
+- Known-vulnerability checks for Guaardvark before 3.6.0 (`CVE-2026-163464`, unauthenticated swarm launch) and before 3.7.0 (`CVE-2026-163465`, unauthenticated plugin control). Detection uses Docker/compose image tags, git checkouts (`VERSION`), pip metadata, a Guaardvark process or command line, and an optional loopback `/api/health` GET. Ports 5000 and 5055 are not treated as Guaardvark when the owner is macOS AirPlay Receiver (`ControlCenter`) or another identified non-Guaardvark process. Exposure beyond localhost raises urgency. `--no-probe` skips the probe.
+- macOS AirPlay Receiver on ports 5000 and 7000 is reported as Info instead of a possible Guaardvark finding. The connection map shows full process names instead of lsof-truncated ones. See [CHANGELOG.md](CHANGELOG.md).
 
 ## What's new in 0.3.4
 
